@@ -1,0 +1,61 @@
+{
+  "name": "inline-change-editor",
+  "version": "1.0.0",
+  "license": "MIT",
+  "author": {
+    "name": "Dennis de Vries"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./style.css": "./dist/style.css"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "build:demo": "tsc && vite build --mode demo",
+    "preview": "vite preview",
+    "test": "playwright test",
+    "lint": "oxlint --fix",
+    "lint:check": "oxlint",
+    "typecheck": "tsc",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "pre-commit": "pnpm lint:check && pnpm typecheck && pnpm format:check",
+    "pre-commit:fix": "pnpm lint && pnpm format && pnpm typecheck",
+    "clean": "rm -rf node_modules dist dist-demo playwright-report test-results",
+    "prepare": "husky"
+  },
+  "dependencies": {
+    "fast-diff": "^1.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@vitejs/devtools": "^0.9.3",
+    "@vitejs/devtools-rolldown": "^0.9.3",
+    "@vitejs/devtools-vite": "^0.9.3",
+    "dompurify": "^3.5.2",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
+    "rolldown-plugin-dts": "^0.31.3",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.6"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx,mjs,cjs}": "pnpm pre-commit"
+  },
+  "packageManager": "pnpm@12.31.0"
+}

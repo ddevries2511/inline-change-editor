@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "rules": {
+    "curly": ["error", "all"],
+    "no-unneeded-ternary": "error",
+    "no-useless-call": "error",
+    "no-useless-constructor": "error",
+    "no-useless-rename": "error",
+    "unicorn/prefer-set-size": "error",
+    "unicorn/prefer-string-starts-ends-with": "error"
+  },
+  "overrides": [
+    {
+      "files": ["tests/**"],
+      "rules": {
+        "no-new": "off",
+        "no-await-in-loop": "off"
+      }
+    }
+  ],
+  "env": {
+    "builtin": true
+  }
+}
