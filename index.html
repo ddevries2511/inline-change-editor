@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>InlineChangeEditor</title>
+  </head>
+
+  <body>
+    <div id="app">
+      <h1>Inline Change Editor - contenteditable</h1>
+
+      <main>
+        <section class="editor-controls" aria-label="Editor controls">
+          <fieldset class="editor-options">
+            <legend>Editor options</legend>
+            <div class="option-grid">
+              <label class="option-toggle">
+                <input id="track-changes" type="checkbox" checked />
+                <span>Track changes</span>
+              </label>
+              <label class="option-toggle">
+                <input id="show-changes" type="checkbox" checked />
+                <span>Show changes</span>
+              </label>
+              <label class="option-toggle">
+                <input id="show-block-markers" type="checkbox" checked />
+                <span>Show block marks</span>
+              </label>
+              <label class="option-toggle">
+                <input id="differential-colors" type="checkbox" checked />
+                <span>Use different colors per author</span>
+              </label>
+              <label class="option-toggle">
+                <input id="cleanup-empty-shells" type="checkbox" checked />
+                <span>Clean up empty shells</span>
+              </label>
+              <label class="option-toggle">
+                <input id="allow-editing-other-users-changes" type="checkbox" checked />
+                <span>Allow editing others' changes</span>
+              </label>
+              <label class="option-select">
+                <span>User</span>
+                <select id="user-switcher">
+                  <option value="user1">Smitty Werbenjägermanjensen</option>
+                  <option value="user2">Amelia Earhart</option>
+                  <option value="user3">Charles Lindbergh</option>
+                  <option value="user4">Bessie Coleman</option>
+                  <option value="user5">Katherine Johnson</option>
+                </select>
+              </label>
+            </div>
+          </fieldset>
+          <div class="editor-actions" role="group" aria-label="Change actions">
+            <button id="accept-all-changes" type="button">Accept all changes</button>
+            <button id="decline-all-changes" type="button">Decline all changes</button>
+            <button id="list-pending-changes" type="button">Log pending changes</button>
+          </div>
+        </section>
+
+        <section class="document-shell">
+          <article id="editor" role="textbox" aria-label="Document editor" aria-multiline="true">
+            <h1>H1 heading</h1>
+            <h2>H2 heading</h2>
+            <h3>H3 heading</h3>
+            <h4>H4 heading</h4>
+            <h5>H5 heading</h5>
+            <h6>H6 heading</h6>
+
+            <p>paragraph</p>
+            <p><strong>bold text</strong></p>
+            <p><em>italic text</em></p>
+            <p><u>underlined text</u></p>
+            <blockquote>blockquoted text</blockquote>
+            <ol>
+              <li>ordered list item 1</li>
+              <li>ordered list item 2</li>
+              <li>ordered list item 3</li>
+            </ol>
+            <ul>
+              <li>unordered list item 1</li>
+              <li>unordered list item 2</li>
+              <li>unordered list item 3</li>
+            </ul>
+            <p><code>inline code</code></p>
+            <hr />
+            <p><a href="#">link text</a></p>
+            <p><small>small text</small></p>
+            <p><mark>highlighted text</mark></p>
+            <pre>preformatted text</pre>
+            <p><sup>superscript text</sup></p>
+            <p><sub>subscript text</sub></p>
+            <p><abbr title="abbreviation">abbr text</abbr></p>
+            <p><cite>citation text</cite></p>
+            <p><q>quoted text</q></p>
+            <p><time datetime="2024-06-01">June 1, 2024</time></p>
+            <p><bdi>text direction isolation</bdi></p>
+            <p><bdo dir="rtl">right-to-left text</bdo></p>
+            <p><dfn>term</dfn></p>
+            <p><kbd>keyboard input</kbd></p>
+            <p><samp>sample output</samp></p>
+            <p><var>variable</var></p>
+            <p><data value="123">data value</data></p>
+            <p><img src="%BASE_URL%favicon.svg" alt="Vite logo" width="48" height="46" /></p>
+            <dl>
+              <dt>Definition term</dt>
+              <dd>Definition description</dd>
+            </dl>
+            <details>
+              <summary>Disclosure summary</summary>
+              <p>Disclosure details</p>
+            </details>
+            <address>Example Street 123, 12345 Example City</address>
+            <figure>
+              <picture>
+                <source srcset="%BASE_URL%favicon.svg" type="image/svg+xml" />
+                <img
+                  src="%BASE_URL%favicon.svg"
+                  alt="Vite logo in a picture element"
+                  width="48"
+                  height="46"
+                />
+              </picture>
+              <figcaption>Figure caption</figcaption>
+            </figure>
+
+            <table>
+              <caption>
+                Table Caption
+              </caption>
+              <thead>
+                <tr>
+                  <th>Header 1</th>
+                  <th>Header 2</th>
+                  <th>Header 3</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Row 1, Cell 1</td>
+                  <td>Row 1, Cell 2</td>
+                  <td>Row 1, Cell 3</td>
+                </tr>
+                <tr>
+                  <td>Row 2, Cell 1</td>
+                  <td>Row 2, Cell 2</td>
+                  <td>Row 2, Cell 3</td>
+                </tr>
+                <tr>
+                  <td>Row 3, Cell 1</td>
+                  <td>Row 3, Cell 2</td>
+                  <td>Row 3, Cell 3</td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>Footer 1</td>
+                  <td>Footer 2</td>
+                  <td>Footer 3</td>
+                </tr>
+              </tfoot>
+            </table>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="%BASE_URL%demo/main.ts"></script>
+  </body>
+</html>
