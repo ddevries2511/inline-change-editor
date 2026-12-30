@@ -87,6 +87,72 @@ test.describe("block boundary behavior", () => {
       await expect(listItems).toHaveText(["", "Second"]);
     });
 
+    test("rejecting a joined block strips unsafe and invalid restored attributes", async ({
+      page,
+    }) => {
+      const result = await page.evaluate(async () => {
+        const source = "/src/InlineChangeEditor.ts";
+        const { InlineChangeEditor }: typeof import("@/InlineChangeEditor") = await import(source);
+        const attributes = JSON.stringify([
+          ["class", "restored"],
+          ["id", "safe-block"],
+          ["dir", "rtl"],
+          ["lang", "de"],
+          ["data-note", "keep"],
+          ["onfocus", "window.__xss = true"],
+          ["ONCLICK", "window.__xss = true"],
+          ["href", "javascript:window.__xss=true"],
+          ["srcdoc", "<script>window.__xss=true</script>"],
+          ["contenteditable", "false"],
+          ["bad name", "1"],
+          ["foo>bar", "1"],
+        ]);
+        const host = document.createElement("div");
+        host.id = "unsafe-block-join";
+        const p = document.createElement("p");
+        p.append("First");
+        const marker = document.createElement("del");
+        marker.className = "ice-delete";
+        marker.dataset.changeId = "unsafe-join";
+        marker.dataset.userId = "user1";
+        marker.dataset.userName = "User 1";
+        marker.dataset.timestamp = "2026-01-01T00:00:00.000Z";
+        marker.dataset.lastChangeTimestamp = "2026-01-01T00:00:00.000Z";
+        marker.dataset.iceBlockTag = "p";
+        marker.dataset.iceBlockAttributes = attributes;
+        marker.dataset.iceBlockSeparator = "";
+        p.append(marker, "Second");
+        host.append(p);
+        document.body.append(host);
+
+        const editor = new InlineChangeEditor(host);
+        const rejectedPreview = editor.getRejectedContent();
+        editor.rejectAll();
+        const restored = host.querySelector("#safe-block");
+        return {
+          rejectedPreview,
+          restoredAttributes: restored
+            ? Array.from(restored.attributes, ({ name, value }) => [name, value])
+            : [],
+          xssTriggered: "__xss" in window,
+          html: host.innerHTML,
+        };
+      });
+
+      expect(result.xssTriggered).toBe(false);
+      expect(result.restoredAttributes).toEqual([
+        ["class", "restored"],
+        ["id", "safe-block"],
+        ["dir", "rtl"],
+        ["lang", "de"],
+        ["data-note", "keep"],
+      ]);
+      expect(result.html).toBe(
+        '<p>First</p><p class="restored" id="safe-block" dir="rtl" lang="de" data-note="keep">Second</p>',
+      );
+      expect(result.rejectedPreview).toBe(result.html);
+    });
+
     for (const tag of BLOCK_TAGS) {
       test(`rejecting a range deletion restores the original <${tag}> block`, async ({ page }) => {
         const tracker = await page.evaluateHandle(async (blockTag) => {

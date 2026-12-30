@@ -1,5 +1,5 @@
-import createDOMPurify from "dompurify";
 import { BLOCKS, isLayoutWhitespace, STRUCTURAL_BLOCKS } from "@/dom/elements";
+import { createPurifierCache } from "@/dom/sanitize";
 import type { ContentContainer } from "~/types/dom";
 
 /** Elements whose inline formatting or media can be preserved on paste. */
@@ -28,7 +28,7 @@ const SANITIZE_OPTIONS = {
   RETURN_DOM_FRAGMENT: true as const,
 };
 
-const purifiers = new WeakMap<Window, ReturnType<typeof createDOMPurify>>();
+const getClipboardPurifier = createPurifierCache();
 
 /** Whitespace that HTML collapses. Unlike `\s`, it excludes no-break and other Unicode spaces. */
 const COLLAPSIBLE_WHITESPACE = /[\t\n\f\r ]+/g;
@@ -43,15 +43,7 @@ function sanitizeClipboardHtml(doc: Document, html: string) {
     throw new Error("Cannot sanitize clipboard HTML without a document window");
   }
 
-  let purifier = purifiers.get(view);
-  if (!purifier) {
-    purifier = createDOMPurify(view);
-    purifiers.set(view, purifier);
-  }
-  if (!purifier.isSupported) {
-    throw new Error("DOMPurify is not supported in this document window");
-  }
-
+  const purifier = getClipboardPurifier(view);
   const fragment = purifier.sanitize(html, SANITIZE_OPTIONS);
   if (!fragment) {
     throw new Error("DOMPurify could not parse clipboard HTML");
