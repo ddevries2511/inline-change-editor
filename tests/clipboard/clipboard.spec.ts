@@ -93,6 +93,37 @@ test.describe("clipboard behavior", () => {
       expect(html).toBe("<b>body</b>");
     });
 
+    test("it copies URL and media attributes only onto supported inline tags", async ({ page }) => {
+      const { html } = await sanitizePaste(
+        page,
+        `<b src="/pixel.svg">bold</b><q src="/pixel.svg" cite="https://example.com">quote</q><a src="/pixel.svg" href="https://example.com">link</a><picture><source srcset="/favicon.svg 1x, /favicon.svg 2x" type="image/svg+xml"><source srcset="javascript:alert(1)" type="image/svg+xml"><img src="/favicon.svg" alt="logo"></picture>`,
+      );
+
+      expect(html).toBe(
+        `<b>bold</b><q cite="https://example.com">quote</q><a href="https://example.com">link</a><source srcset="/favicon.svg 1x, /favicon.svg 2x" type="image/svg+xml"><source type="image/svg+xml"><img src="/favicon.svg" alt="logo">`,
+      );
+    });
+
+    test("it skips HTML sanitization for plain-text and empty pastes", async ({ page }) => {
+      const result = await page.evaluate(async () => {
+        const source = "/src/clipboard/paste.ts";
+        const { createPasteContent } = await import(source);
+        const inert = document.implementation.createHTMLDocument();
+        const plainTransfer = new DataTransfer();
+        plainTransfer.setData("text/plain", "line 1\nline 2");
+        const container = inert.createElement("div");
+        container.append(createPasteContent(inert, plainTransfer));
+        const empty = createPasteContent(inert, new DataTransfer());
+        return {
+          plainHtml: container.innerHTML,
+          emptyChildCount: empty.childNodes.length,
+        };
+      });
+
+      expect(result.plainHtml).toBe("line 1<br>line 2");
+      expect(result.emptyChildCount).toBe(0);
+    });
+
     test("it strips executable attributes and unsafe URLs from rich paste", async ({
       paragraph,
       insertions,

@@ -1,3 +1,4 @@
+import type { Config } from "dompurify";
 import { BLOCKS, isLayoutWhitespace, STRUCTURAL_BLOCKS } from "@/dom/elements";
 import { createPurifierCache } from "@/dom/sanitize";
 import type { ContentContainer } from "~/types/dom";
@@ -22,11 +23,22 @@ const EXCLUDED = [
 const SANITIZE_OPTIONS = {
   ALLOW_ARIA_ATTR: false,
   ALLOW_DATA_ATTR: false,
-  ALLOWED_ATTR: ["href", "src", "alt", "title", "dir", "value", "datetime", "cite"],
+  ALLOWED_ATTR: [
+    "href",
+    "src",
+    "srcset",
+    "type",
+    "alt",
+    "title",
+    "dir",
+    "value",
+    "datetime",
+    "cite",
+  ],
   ADD_FORBID_CONTENTS: EXCLUDED,
   FORBID_TAGS: EXCLUDED,
-  RETURN_DOM_FRAGMENT: true as const,
-};
+  RETURN_DOM_FRAGMENT: true,
+} satisfies Config;
 
 const getClipboardPurifier = createPurifierCache();
 
@@ -63,49 +75,56 @@ function createPlainTextFragment(doc: Document, text: string) {
   return result;
 }
 
+/** Copies a non-empty attribute from a sanitized source element to its rebuilt copy. */
+function copyAttribute(source: HTMLElement, target: HTMLElement, name: string) {
+  const value = source.getAttribute(name);
+  if (value) {
+    target.setAttribute(name, value);
+  }
+}
+
 /** Rebuilds an inline element with only attributes supported by the editor. */
 function createInlineElement(doc: Document, source: HTMLElement) {
   const element = doc.createElement(source.localName);
-  const attribute = source.localName === "a" ? "href" : "src";
-  const url = source.getAttribute(attribute);
-  if (url) {
-    element.setAttribute(attribute, url);
-  }
-  if (source instanceof HTMLImageElement) {
-    element.setAttribute("alt", source.alt);
-  }
-  if (source instanceof HTMLMediaElement) {
-    element.setAttribute("controls", "");
-  }
-  if (source.matches("abbr")) {
-    const title = source.getAttribute("title");
-    if (title) {
-      element.setAttribute("title", title);
+  switch (source.localName) {
+    case "a":
+      copyAttribute(source, element, "href");
+      break;
+    case "img":
+      copyAttribute(source, element, "src");
+      element.setAttribute("alt", source.getAttribute("alt") ?? "");
+      break;
+    case "video":
+    case "audio":
+      copyAttribute(source, element, "src");
+      element.setAttribute("controls", "");
+      break;
+    case "source":
+      copyAttribute(source, element, "src");
+      copyAttribute(source, element, "srcset");
+      copyAttribute(source, element, "type");
+      break;
+    case "abbr":
+      copyAttribute(source, element, "title");
+      break;
+    case "bdo": {
+      const direction = source.getAttribute("dir");
+      if (direction === "ltr" || direction === "rtl") {
+        element.setAttribute("dir", direction);
+      }
+      break;
     }
-  }
-  if (source.matches("bdo")) {
-    const direction = source.getAttribute("dir");
-    if (direction === "ltr" || direction === "rtl") {
-      element.setAttribute("dir", direction);
-    }
-  }
-  if (source.matches("data")) {
-    const value = source.getAttribute("value");
-    if (value) {
-      element.setAttribute("value", value);
-    }
-  }
-  if (source.matches("time")) {
-    const datetime = source.getAttribute("datetime");
-    if (datetime) {
-      element.setAttribute("datetime", datetime);
-    }
-  }
-  if (source.matches("q, ins, del")) {
-    const cite = source.getAttribute("cite");
-    if (cite) {
-      element.setAttribute("cite", cite);
-    }
+    case "data":
+      copyAttribute(source, element, "value");
+      break;
+    case "time":
+      copyAttribute(source, element, "datetime");
+      break;
+    case "q":
+    case "ins":
+    case "del":
+      copyAttribute(source, element, "cite");
+      break;
   }
   return element;
 }
@@ -177,8 +196,12 @@ export function createHtmlContent(doc: Document, html: string) {
  * Tables are flattened into lines of tab-separated cells, as their structure can't be tracked.
  */
 export function createPasteContent(doc: Document, data: DataTransfer) {
-  const source = sanitizeClipboardHtml(doc, data.getData("text/html"));
+  const html = data.getData("text/html");
   const plain = data.getData("text/plain");
+  if (!html) {
+    return plain ? createPlainTextFragment(doc, plain) : doc.createDocumentFragment();
+  }
+  const source = sanitizeClipboardHtml(doc, html);
   if (plain && !source.querySelector(INLINE)) {
     return createPlainTextFragment(doc, plain);
   }
