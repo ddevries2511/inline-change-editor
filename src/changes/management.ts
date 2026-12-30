@@ -1,8 +1,17 @@
 import { getMarkerLastUpdatedAt, getMarkerSelector, getMarkerType } from "@/changes/markers";
 import { isCleanupEmptyShellsEnabled } from "@/configuration";
 import { BLOCKS } from "@/dom/elements";
+import { createPurifierCache } from "@/dom/sanitize";
 import type { ChangeManagementContext, ChangeResolutionContext } from "~/types/changes";
+import type { DocumentWindow } from "~/types/dom";
 import type { EditorChange, MarkerConfig } from "~/types/InlineChangeEditor";
+
+/**
+ * Uses a dedicated DOMPurify instance separate from paste sanitization. `SANITIZE_DOM` is disabled
+ * so legitimate block IDs matching DOM properties (such as `id="target"` or `id="title"`) are
+ * preserved while keeping event-handler, URI, and attribute-name checks active.
+ */
+const getBlockAttributePurifier = createPurifierCache({ SANITIZE_DOM: false });
 
 /** Structural shells that may otherwise remain after their final live content is deleted. */
 const EMPTY_SHELLS = `figure, picture, figcaption, details, summary, dl, dt, dd, address, ul, ol, menu, li, blockquote, pre, article, aside, main, nav, section, header, footer`;
@@ -136,7 +145,7 @@ export function getChangeRanges(context: ChangeManagementContext, id: string): R
 }
 
 /** Restores the block removed by a tracked join when rejecting its boundary marker. */
-function restoreJoinedBlock(marker: HTMLElement) {
+function restoreJoinedBlock(marker: HTMLElement, view: DocumentWindow | null) {
   const tag = marker.dataset.iceBlockTag;
   if (!tag) {
     return false;
@@ -160,9 +169,17 @@ function restoreJoinedBlock(marker: HTMLElement) {
     return false;
   }
   const block = parent.ownerDocument.createElement(tag);
-  attributes.forEach(([name, value]) => {
-    block.setAttribute(name, value);
-  });
+  if (attributes.length) {
+    if (!view) {
+      throw new Error("Cannot sanitize restored block attributes without a document window");
+    }
+    const purifier = getBlockAttributePurifier(view);
+    attributes.forEach(([name, value]) => {
+      if (purifier.isValidAttribute(tag, name, value)) {
+        block.setAttribute(name, value);
+      }
+    });
+  }
 
   for (let node = marker.nextSibling; node;) {
     const next = node.nextSibling;
@@ -185,6 +202,7 @@ function resolveMarkers(
   context: ChangeResolutionContext,
   markers: HTMLElement[],
   shouldAccept: boolean,
+  view: DocumentWindow | null = context.editor.ownerDocument.defaultView,
 ) {
   const { editor, config } = context;
   let hasChanged = false;
@@ -208,7 +226,7 @@ function resolveMarkers(
       }
       marker.remove();
     } else {
-      if (!shouldAccept && changeType === "del" && restoreJoinedBlock(marker)) {
+      if (!shouldAccept && changeType === "del" && restoreJoinedBlock(marker, view)) {
         hasChanged = true;
         return;
       }
@@ -230,8 +248,12 @@ export function resolveChange(context: ChangeResolutionContext, id: string, shou
 }
 
 /** Applies an accept or reject operation to all tracked markers. */
-export function resolveAllChanges(context: ChangeResolutionContext, shouldAccept: boolean) {
-  return resolveMarkers(context, getChangeMarkers(context), shouldAccept);
+export function resolveAllChanges(
+  context: ChangeResolutionContext,
+  shouldAccept: boolean,
+  view: DocumentWindow | null = context.editor.ownerDocument.defaultView,
+) {
+  return resolveMarkers(context, getChangeMarkers(context), shouldAccept, view);
 }
 
 /** Serializes the content as if every change were accepted or rejected, without changing the editor. */
@@ -242,6 +264,6 @@ export function getResolvedContent(
   // An inert document neither loads the copy's media nor upgrades its custom elements.
   const inertDocument = editor.ownerDocument.implementation.createHTMLDocument();
   const copy = inertDocument.importNode(editor, true);
-  resolveAllChanges({ editor: copy, config }, shouldAccept);
+  resolveAllChanges({ editor: copy, config }, shouldAccept, editor.ownerDocument.defaultView);
   return copy.innerHTML;
 }

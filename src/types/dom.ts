@@ -1,3 +1,6 @@
+/** A browsing-context window matching `Document.defaultView` and DOMPurify's window interface. */
+export type DocumentWindow = Window & typeof globalThis;
+
 /** A text node or element that can serve as the root of a content range. */
 export type ContentNode = Text | Element;
 
