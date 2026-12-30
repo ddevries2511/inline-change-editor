@@ -48,7 +48,14 @@ const COLLAPSIBLE_WHITESPACE = /[\t\n\f\r ]+/g;
 /** Elements that start a new line once unwrapped, including the rows of a flattened table. */
 const LINES = `${BLOCKS}, ${STRUCTURAL_BLOCKS}, table, caption, tr`;
 
-/** Sanitizes clipboard HTML into a DOM fragment before editor-specific normalization. */
+/**
+ * Parses and sanitizes untrusted HTML into a DOM fragment before editor-specific normalization.
+ *
+ * This is the single HTML-sanitization boundary so a native `Document.parseHTML()` path can be
+ * swapped in once all target browsers (including Safari) support the Sanitizer API. Any native
+ * custom allowlist must include `html`, `head`, and `body` and keep matching semantics
+ * (`ALLOW_ARIA_ATTR: false`, `ALLOW_DATA_ATTR: false`, and removing disallowed subtrees).
+ */
 function sanitizeClipboardHtml(doc: Document, html: string) {
   const view = doc.defaultView;
   if (!view) {

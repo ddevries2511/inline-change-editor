@@ -124,6 +124,75 @@ test.describe("clipboard behavior", () => {
       expect(result.emptyChildCount).toBe(0);
     });
 
+    test("it initializes, pastes HTML, and rejects joined blocks under Trusted Types CSP", async ({
+      page,
+    }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+
+      await page.route("**/__trusted-types-check__", (route) =>
+        route.fulfill({
+          contentType: "text/html; charset=utf-8",
+          headers: {
+            "Content-Security-Policy":
+              "require-trusted-types-for 'script'; trusted-types dompurify;",
+          },
+          body: '<!doctype html><html lang="en"><body><div id="host"></div></body></html>',
+        }),
+      );
+      await page.goto("/__trusted-types-check__");
+
+      const result = await page.evaluate(async () => {
+        const source = "/src/InlineChangeEditor.ts";
+        const { InlineChangeEditor }: typeof import("@/InlineChangeEditor") = await import(source);
+        const host = document.getElementById("host");
+        if (!host) {
+          throw new Error("Expected host element");
+        }
+        host.textContent = "start";
+        const editor = new InlineChangeEditor(host);
+        const range = document.createRange();
+        range.setStart(host.firstChild!, 5);
+        range.collapse(true);
+        const transfer = new DataTransfer();
+        transfer.setData(
+          "text/html",
+          '<p><b>safe</b><img src="/favicon.svg" alt="logo" onerror="alert(1)"></p>',
+        );
+        transfer.setData("text/plain", "safe");
+        const pasted = editor.executeCommand("insertFromPaste", { dataTransfer: transfer, range });
+        const insertedHtml = host.querySelector("ins")?.innerHTML ?? "";
+        const joinMarker = document.createElement("del");
+        joinMarker.className = "ice-delete";
+        joinMarker.dataset.changeId = "tt-join";
+        joinMarker.dataset.userId = "user1";
+        joinMarker.dataset.userName = "User 1";
+        joinMarker.dataset.timestamp = "2026-01-01T00:00:00.000Z";
+        joinMarker.dataset.lastChangeTimestamp = "2026-01-01T00:00:00.000Z";
+        joinMarker.dataset.iceBlockTag = "p";
+        joinMarker.dataset.iceBlockAttributes = JSON.stringify([
+          ["class", "restored"],
+          ["onclick", "alert(1)"],
+        ]);
+        joinMarker.dataset.iceBlockSeparator = "";
+        const paragraph = document.createElement("p");
+        paragraph.append("First", joinMarker, "Second");
+        host.append(paragraph);
+        const rejectedPreview = editor.getRejectedContent();
+        editor.rejectChange("tt-join");
+        editor.destroy();
+        return { pasted, insertedHtml, rejectedPreview, finalHtml: host.innerHTML };
+      });
+
+      expect(errors).toEqual([]);
+      expect(result.pasted).toBe(true);
+      expect(result.insertedHtml).toBe('<b>safe</b><img src="/favicon.svg" alt="logo">');
+      expect(result.rejectedPreview).toContain('<p class="restored">Second</p>');
+      expect(result.rejectedPreview).not.toContain("onclick");
+      expect(result.finalHtml).toContain('<p class="restored">Second</p>');
+      expect(result.finalHtml).not.toContain("onclick");
+    });
+
     test("it strips executable attributes and unsafe URLs from rich paste", async ({
       paragraph,
       insertions,

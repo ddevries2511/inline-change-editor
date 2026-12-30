@@ -334,6 +334,21 @@ CSS can override them.
 Insertion markers use `white-space: pre-wrap` for typed spaces. Import the standalone stylesheet
 outside an editor or place it inside the shadow root.
 
+## Security and Trusted Types
+
+The library does not write raw strings to HTML sinks (`innerHTML`, `outerHTML`,
+`insertAdjacentHTML`, or `document.write`). Pasted and inserted HTML passes through DOMPurify, and
+attributes restored when rejecting a joined block are checked with `DOMPurify.isValidAttribute()`.
+
+If your application enforces Content Security Policy Trusted Types, allow DOMPurify's policy name:
+
+```http
+Content-Security-Policy: require-trusted-types-for 'script'; trusted-types dompurify;
+```
+
+DOMPurify stays the default cross-browser sanitizer until the native Sanitizer API
+(`Document.parseHTML()`) is supported across all target browsers.
+
 ## Browser support
 
 Validated with Playwright in Chromium, Firefox and WebKit. The implementation relies on
