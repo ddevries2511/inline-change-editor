@@ -88,9 +88,14 @@ Synchronous edits run as mutation transactions. If an operation throws after cha
 the recorder reverses its captured mutations and restores the selection before rethrowing. If that
 rollback fails, history is cleared and both errors are surfaced in an `AggregateError`.
 
-Paste HTML passes through DOMPurify. Unsupported blocks and structural elements are normalized,
-inline formatting/media are retained, blocks and table rows become lines, and table cells become
-tab-separated text. Plain text is used when rich HTML has no supported inline markup.
+Paste HTML passes through DOMPurify via `sanitizeClipboardHtml()` in `src/clipboard/paste.ts`,
+which serves as the single adapter boundary for a future native `Document.parseHTML()` branch once
+Safari supports the Sanitizer API (remembering to include `html`, `head`, and `body` in any custom
+allowlist and keep `ALLOW_ARIA_ATTR: false`, `ALLOW_DATA_ATTR: false`, and disallowed-subtree
+removal). Unsupported blocks and structural elements are normalized, inline formatting/media are
+retained, blocks and table rows become lines, and table cells become tab-separated text. Plain text
+is used when rich HTML has no supported inline markup. The library avoids raw-string HTML sinks so
+hosts enforcing Trusted Types only need to allow the `dompurify` policy name.
 
 Cut and copy bypass a native copy for live selection text. Deleted content is omitted.
 
