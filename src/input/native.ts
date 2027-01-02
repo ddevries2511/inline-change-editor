@@ -1,5 +1,5 @@
 import diff from "fast-diff";
-import { getBlockBreakRange } from "@/changes/blocks";
+import { getBlockBreakRange, isPlaceholderBreak } from "@/changes/blocks";
 import { ATOMIC_CONTENT, BLOCKS, getParentElement, isElement, isTextNode } from "@/dom/elements";
 import { restoreMutations } from "@/dom/mutations";
 import { isSamePoint, createSavedSelection } from "@/dom/selection";
@@ -249,14 +249,16 @@ function getRemovedNodes(records: MutationRecord[]) {
 /**
  * Restores removed atomic nodes and native block joins that a text-only diff cannot see. Block
  * joins are considered when the text diff contains no tracked text changes.
+ *
+ * @param removed - Nodes the edit removed, restored in place.
  */
 function createStructuralEdits(
   editor: HTMLElement,
-  records: MutationRecord[],
+  removed: Set<Node>,
   shouldIncludeBlockJoins: boolean,
 ): NativeEdit[] {
   const edits: NativeEdit[] = [];
-  for (const node of getRemovedNodes(records)) {
+  for (const node of removed) {
     if (!isElement(node) || !editor.contains(node)) {
       continue;
     }
@@ -314,10 +316,53 @@ function getTextPoint(root: ContentNode, offset: number, edge: RangeEdge): Range
   return last ? [last, last.length] : [root, 0];
 }
 
-/** Maps one replacement to a live range, leaving pure insertions collapsed. */
-function createLiveEdit(root: ContentNode, { start, end, text }: TextChange): NativeEdit {
+/**
+ * Finds the removed placeholder breaks that typed text replaced, as typing on an empty last line
+ * does. Their lines start at the same text offset as the end of the line before them.
+ *
+ * @param removed - Nodes the edit removed, restored in place.
+ * @returns The breaks by the offset of the text that replaced them.
+ */
+function getReplacedBreaks(
+  editor: HTMLElement,
+  root: ContentNode,
+  removed: Set<Node>,
+  changes: TextChange[],
+) {
+  const starts = new Set(changes.filter(({ text }) => text).map(({ start }) => start));
+  const breaks = new Map<number, HTMLBRElement>();
   const range = root.ownerDocument.createRange();
-  range.setStart(...getTextPoint(root, start, "start"));
+  removed.forEach((node) => {
+    if (!root.contains(node) || !isPlaceholderBreak(editor, node)) {
+      return;
+    }
+    range.setStart(root, 0);
+    range.setEndBefore(node);
+    const offset = range.toString().length;
+    if (starts.has(offset)) {
+      breaks.set(offset, node);
+    }
+  });
+  return breaks;
+}
+
+/**
+ * Maps one replacement to a live range, leaving pure insertions collapsed.
+ *
+ * @param placeholder - A break the text replaced; the text goes on its line rather than the one
+ *   before it.
+ */
+function createLiveEdit(
+  root: ContentNode,
+  { start, end, text }: TextChange,
+  placeholder?: Node,
+): NativeEdit {
+  const range = root.ownerDocument.createRange();
+  if (placeholder) {
+    range.setStartBefore(placeholder);
+  } else {
+    range.setStart(...getTextPoint(root, start, "start"));
+  }
   if (end !== start) {
     range.setEnd(...getTextPoint(root, end, "end"));
   }
@@ -327,14 +372,19 @@ function createLiveEdit(root: ContentNode, { start, end, text }: TextChange): Na
 /**
  * Maps the edits and caret into the restored DOM. When the final edit ends at the caret, sharing
  * its range lets the caret follow that edit as the editor replays the changes.
+ *
+ * @param placeholders - Breaks replaced by the text of the change at their offset.
  */
 function createLiveRanges(
   root: ContentNode,
   changes: TextChange[],
   limit: number,
   caret?: Range,
+  placeholders = new Map<number, Node>(),
 ): NativeInputResult {
-  const edits = changes.map((change) => createLiveEdit(root, change));
+  const edits = changes.map((change) =>
+    createLiveEdit(root, change, change.text ? placeholders.get(change.start) : undefined),
+  );
   if (caret && changes.at(-1)?.end === limit) {
     return { edits, caret: edits.at(-1)?.range };
   }
@@ -416,8 +466,12 @@ export function parseNativeEdits(
     createTextChanges(original, updated, shouldPreserveWhitespace),
   );
   const limit = getOriginalOffset(first, original.length);
-  const result = createLiveRanges(root, changes, limit, caret?.range);
-  result.edits.push(...createStructuralEdits(editor, records, changes.length === 0));
+  // Typed text replaces a placeholder break, so the break is kept to hold the text's line.
+  const removed = getRemovedNodes(records);
+  const placeholders = getReplacedBreaks(editor, root, removed, changes);
+  placeholders.forEach((node) => removed.delete(node));
+  const result = createLiveRanges(root, changes, limit, caret?.range, placeholders);
+  result.edits.push(...createStructuralEdits(editor, removed, changes.length === 0));
   result.edits.sort((left, right) =>
     left.range.compareBoundaryPoints(Range.START_TO_START, right.range),
   );

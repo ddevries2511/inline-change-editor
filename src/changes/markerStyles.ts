@@ -2,7 +2,7 @@ import type { ChangeType } from "~/types/InlineChangeEditor";
 
 /** Hides the changes inside the element that has it, such as an editing host. */
 export const HIDE_CHANGES_ATTRIBUTE = "data-ice-hide-changes";
-/** Enables visible block marks for empty block-boundary deletions. */
+/** Enables visible block marks for empty block-break insertions and deletions. */
 export const SHOW_BLOCK_MARKERS_ATTRIBUTE = "data-ice-show-block-markers";
 /** Gives every author the shared marker colors instead of their palette color. */
 export const SHARED_COLORS_ATTRIBUTE = "data-ice-shared-colors";

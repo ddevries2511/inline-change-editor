@@ -9,7 +9,7 @@
  *
  * Editor state is read from attributes on an ancestor, normally the editing host:
  * - `data-ice-hide-changes` reads the text as if the changes were accepted;
- * - `data-ice-show-block-markers` shows a pilcrow for empty block-boundary deletions;
+ * - `data-ice-show-block-markers` shows a pilcrow for empty block-break markers;
  * - `data-ice-shared-colors` gives every author the shared colors instead of a palette color.
  */
 
@@ -27,7 +27,12 @@
 
 :where([data-ice-show-block-markers])
   :where(
-    :is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-block-tag]:empty
+    :is(
+        ins.ice-insert,
+        [data-ice-change-type="ins"],
+        del.ice-delete,
+        [data-ice-change-type="del"]
+      )[data-change-id][data-ice-block-tag]:empty
   )::before {
   content: "¶";
   content: "¶" / "";
@@ -162,9 +167,16 @@
   background-color: rgba(248, 81, 73, 0.2);
 }
 
-/* Hidden changes: deletions disappear, and insertions keep only the spacing of their text. */
+/*
+ * Hidden changes: deletions and block-break insertions disappear, and other insertions keep only
+ * the spacing of their text.
+ */
 :where([data-ice-hide-changes])
-  :where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id]) {
+  :where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id]),
+:where([data-ice-hide-changes])
+  :where(
+    :is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id][data-ice-block-tag]:empty
+  ) {
   display: none;
 }
 
