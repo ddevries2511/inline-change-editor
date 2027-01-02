@@ -65,6 +65,7 @@ Use targeted scripts (`pnpm lint`, `pnpm typecheck`, `pnpm format`, `pnpm test`,
 - Prefer the usage of template literals for string concatenation.
 - Keep the documentation synchronized with any changes.
 - Prefer to read from the resolved instance config instead of passing paramaters.
+- Use the guards in `src/dom/elements.ts` and `src/dom/events.ts` rather than `instanceof`
 
 ## Validation policy for agents
 

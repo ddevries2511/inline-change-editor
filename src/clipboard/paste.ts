@@ -1,5 +1,12 @@
 import type { Config } from "dompurify";
-import { BLOCKS, isLayoutWhitespace, STRUCTURAL_BLOCKS } from "@/dom/elements";
+import {
+  BLOCKS,
+  isBRElement,
+  isHTMLElement,
+  isLayoutWhitespace,
+  isTextNode,
+  STRUCTURAL_BLOCKS,
+} from "@/dom/elements";
 import { createPurifierCache } from "@/dom/sanitize";
 import type { ContentContainer } from "~/types/dom";
 
@@ -147,7 +154,7 @@ function appendSeparator(source: HTMLElement, target: ContentContainer) {
     }
     return;
   }
-  if (source.matches(LINES) && target.lastChild && !(target.lastChild instanceof HTMLBRElement)) {
+  if (source.matches(LINES) && target.lastChild && !isBRElement(target.lastChild)) {
     target.append(target.ownerDocument.createElement("br"));
   }
 }
@@ -159,7 +166,7 @@ function copyChildren(
   shouldPreserveWhitespace = false,
 ) {
   for (const child of source.childNodes) {
-    if (child instanceof Text) {
+    if (isTextNode(child)) {
       if (shouldPreserveWhitespace) {
         target.append(child.data);
       } else if (!isLayoutWhitespace(child)) {
@@ -167,7 +174,7 @@ function copyChildren(
       }
       continue;
     }
-    if (!(child instanceof HTMLElement)) {
+    if (!isHTMLElement(child)) {
       continue;
     }
 

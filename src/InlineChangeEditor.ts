@@ -30,8 +30,8 @@ import {
   isShowChangesEnabled,
   isTrackingEnabled,
 } from "@/configuration";
-import { hasContent } from "@/dom/elements";
-import { dispatchEditorEvent } from "@/dom/events";
+import { hasContent, isDocumentFragment } from "@/dom/elements";
+import { dispatchEditorEvent, isInputEvent } from "@/dom/events";
 import { applyInReverse, restoreAttributeOnAbort } from "@/dom/mutations";
 import {
   createSavedSelection,
@@ -352,7 +352,7 @@ export class InlineChangeEditor {
    * autocorrect and text input without a `beforeinput`, so those are reconciled too.
    */
   private readonly handleInput = (event: Event) => {
-    if (!(event instanceof InputEvent)) {
+    if (!isInputEvent(event)) {
       return;
     }
     if (this.blockedNativeInput && !event.isComposing) {
@@ -556,7 +556,7 @@ export class InlineChangeEditor {
     }
 
     const content = createInputContent(this.editor.ownerDocument, input);
-    if (content instanceof DocumentFragment && !hasContent(content)) {
+    if (isDocumentFragment(content) && !hasContent(content)) {
       return false;
     }
     if (!content && range.collapsed) {

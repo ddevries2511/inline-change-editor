@@ -1,4 +1,4 @@
-import { ATOMIC_CONTENT, BLOCKS, getClosestWithin, isBlankText } from "@/dom/elements";
+import { ATOMIC_CONTENT, BLOCKS, getClosestWithin, isBlankText, isElement } from "@/dom/elements";
 
 /** Finds the nearest block containing a range boundary, treating the host as the outermost. */
 function getBlockAt(editor: HTMLElement, node: Node) {
@@ -11,7 +11,7 @@ function getPreviousBlock(node: Element) {
     if (isBlankText(sibling)) {
       continue;
     }
-    return sibling instanceof Element && sibling.matches(BLOCKS) ? sibling : undefined;
+    return isElement(sibling) && sibling.matches(BLOCKS) ? sibling : undefined;
   }
 }
 
@@ -53,7 +53,7 @@ function getBlocksToJoin(editor: HTMLElement, range: Range) {
     if (isBlankText(node)) {
       continue;
     }
-    if (!(node instanceof Element) || !node.matches(BLOCKS)) {
+    if (!isElement(node) || !node.matches(BLOCKS)) {
       return;
     }
     siblings.push(node);

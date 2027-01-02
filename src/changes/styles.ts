@@ -6,7 +6,15 @@ import {
   SHARED_COLORS_ATTRIBUTE,
   SHOW_BLOCK_MARKERS_ATTRIBUTE,
 } from "@/changes/markerStyles";
-import { ATOMIC_CONTENT, isBlankText, TABLE_GRID } from "@/dom/elements";
+import {
+  ATOMIC_CONTENT,
+  isBlankText,
+  isElement,
+  isHTMLElement,
+  isShadowRoot,
+  isTextNode,
+  TABLE_GRID,
+} from "@/dom/elements";
 import { restoreAttributeOnAbort } from "@/dom/mutations";
 import type {
   EditorStylesheet,
@@ -97,17 +105,17 @@ function applyStyleAttributes(records: readonly MutationRecord[], config: Marker
   const selector = `${getMarkerSelector(config, "ins")}, ${getMarkerSelector(config, "del")}`;
   const markers = new Set<HTMLElement>();
   const addMarkers = (element: Element) => {
-    if (element instanceof HTMLElement && element.matches(selector)) {
+    if (isHTMLElement(element) && element.matches(selector)) {
       markers.add(element);
     }
     element.querySelectorAll<HTMLElement>(selector).forEach((marker) => markers.add(marker));
   };
   records.forEach((record) => {
-    if (record.type === "attributes" && record.target instanceof HTMLElement) {
+    if (record.type === "attributes" && isHTMLElement(record.target)) {
       addMarkers(record.target);
     } else if (record.type === "childList") {
       record.addedNodes.forEach((node) => {
-        if (node instanceof Element) {
+        if (isElement(node)) {
           addMarkers(node);
         }
       });
@@ -141,8 +149,8 @@ function getDeletedContainerPaths(editor: HTMLElement, deletion: string, host: s
       child && (isDeleted || marker);
       child = child.nextSibling
     ) {
-      if (!(child instanceof Element)) {
-        if (child instanceof Text && !isBlankText(child)) {
+      if (!isElement(child)) {
+        if (isTextNode(child) && !isBlankText(child)) {
           isDeleted = false;
         }
         continue;
@@ -194,7 +202,7 @@ export function adoptMarkerStyles(
   restoreAttributeOnAbort(editor, SHOW_BLOCK_MARKERS_ATTRIBUTE, signal);
   restoreAttributeOnAbort(editor, SHARED_COLORS_ATTRIBUTE, signal);
   const root = editor.getRootNode();
-  const scope = root instanceof ShadowRoot ? root : editor.ownerDocument;
+  const scope = isShadowRoot(root) ? root : editor.ownerDocument;
   // A constructed sheet can only be adopted within the document whose window created it.
   const view = editor.ownerDocument.defaultView;
   if (!view) {

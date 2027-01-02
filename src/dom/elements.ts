@@ -26,9 +26,39 @@ const BLANK_TEXT = /^[\t\n\f\r ]*$/;
 /** Table cells and captions, whose contents deleting never joins with their surroundings. */
 const CELLS = "td, th, caption";
 
+/** Identifies text nodes regardless of which window created them. */
+export function isTextNode(node: Node | null | undefined): node is Text {
+  return node?.nodeType === Node.TEXT_NODE;
+}
+
+/** Identifies elements across windows, excluding the text slices in an inline selection. */
+export function isElement(node: Node | InlinePart | null): node is Element {
+  return node !== null && "nodeType" in node && node.nodeType === Node.ELEMENT_NODE;
+}
+
+/** Distinguishes HTML from SVG and MathML, including in detached paste fragments. */
+export function isHTMLElement(node: Node | null): node is HTMLElement {
+  return isElement(node) && node.namespaceURI === "http://www.w3.org/1999/xhtml";
+}
+
+/** Matches an HTML line break in any document. */
+export function isBRElement(node: Node | null): node is HTMLBRElement {
+  return isHTMLElement(node) && node.localName === "br";
+}
+
+/** Identifies document fragments, including shadow roots, across windows. */
+export function isDocumentFragment(node: Node | null | undefined): node is DocumentFragment {
+  return node?.nodeType === Node.DOCUMENT_FRAGMENT_NODE;
+}
+
+/** Only a shadow root has a host among document fragments. */
+export function isShadowRoot(node: Node): node is ShadowRoot {
+  return isDocumentFragment(node) && "host" in node;
+}
+
 /** Returns the element at a range boundary, using its parent for non-element nodes. */
 export function getParentElement(node: Node) {
-  return node instanceof Element ? node : node.parentElement;
+  return isElement(node) ? node : node.parentElement;
 }
 
 /** Finds the closest element around a node that matches a selector, if it is in the editor. */
@@ -39,7 +69,7 @@ export function getClosestWithin(editor: HTMLElement, node: Node, selector: stri
 
 /** Matches text that HTML collapses entirely, such as source indentation between blocks. */
 export function isBlankText(node: Node | null): node is Text {
-  return node instanceof Text && BLANK_TEXT.test(node.data);
+  return isTextNode(node) && BLANK_TEXT.test(node.data);
 }
 
 /** Returns the table cell or caption containing a node, if any. */
@@ -71,10 +101,10 @@ export function hasContent(node: ContentContainer) {
 export function normalizeText(element: Element, range: Range) {
   for (let node = element.firstChild; node; node = node.nextSibling) {
     let last = node;
-    while (last instanceof Text && last.nextSibling instanceof Text) {
+    while (isTextNode(last) && isTextNode(last.nextSibling)) {
       last = last.nextSibling;
     }
-    if (last === node || !(node instanceof Text)) {
+    if (last === node || !isTextNode(node)) {
       continue;
     }
 
@@ -91,7 +121,7 @@ export function isLayoutWhitespace(node: Node) {
   return (
     isBlankText(node)
     && [node.previousSibling, node.nextSibling].some(
-      (sibling) => sibling instanceof Element && sibling.matches(LAYOUT),
+      (sibling) => isElement(sibling) && sibling.matches(LAYOUT),
     )
   );
 }
@@ -133,7 +163,7 @@ function collectInlineParts(node: Node, range: Range, parts: InlinePart[]) {
     return;
   }
   const { startContainer, startOffset, endContainer, endOffset } = range;
-  if (node instanceof Text) {
+  if (isTextNode(node)) {
     const start = node === startContainer ? startOffset : 0;
     const end = node === endContainer ? endOffset : node.length;
     if (start < end) {
@@ -141,7 +171,7 @@ function collectInlineParts(node: Node, range: Range, parts: InlinePart[]) {
     }
     return;
   }
-  if (node instanceof Element && node.matches(ATOMIC_CONTENT)) {
+  if (isElement(node) && node.matches(ATOMIC_CONTENT)) {
     parts.push(node);
     return;
   }

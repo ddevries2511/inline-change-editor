@@ -1,3 +1,5 @@
+import { isElement } from "@/dom/elements";
+
 /** Applies DOM edits from last to first without copying or reordering the batch. */
 export function applyInReverse<T>(edits: readonly T[], apply: (edit: T) => void) {
   for (let index = edits.length - 1; index >= 0; index--) {
@@ -28,7 +30,7 @@ export function restoreAttributeOnAbort(element: Element, name: string, signal: 
 
 /** Restores an existing attribute or removes one introduced by the edit. */
 function restoreAttribute({ target, attributeName, oldValue }: MutationRecord) {
-  if (!(target instanceof Element) || !attributeName) {
+  if (!isElement(target) || !attributeName) {
     throw new Error("Expected an attribute mutation on an element");
   }
   writeAttribute(target, attributeName, oldValue);

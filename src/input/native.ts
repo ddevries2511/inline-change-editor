@@ -1,6 +1,6 @@
 import diff from "fast-diff";
 import { getBlockBreakRange } from "@/changes/blocks";
-import { ATOMIC_CONTENT, BLOCKS } from "@/dom/elements";
+import { ATOMIC_CONTENT, BLOCKS, getParentElement, isElement, isTextNode } from "@/dom/elements";
 import { restoreMutations } from "@/dom/mutations";
 import { isSamePoint, createSavedSelection } from "@/dom/selection";
 import type { ContentNode, RangeEdge, RangePoint, SavedSelection } from "~/types/dom";
@@ -185,7 +185,7 @@ function getAffectedRoot(editor: HTMLElement, records: MutationRecord[]): Conten
         continue;
       }
     }
-    root ??= target instanceof Text || target instanceof Element ? target : editor;
+    root ??= isTextNode(target) || isElement(target) ? target : editor;
     while (root.parentElement && !root.contains(target)) {
       root = root.parentElement;
     }
@@ -198,8 +198,7 @@ function getAffectedRoot(editor: HTMLElement, records: MutationRecord[]): Conten
 
 /** Whether whitespace in this native-edit root is significant, as it is in a <pre>. */
 function preservesWhitespace(root: ContentNode) {
-  const element = root instanceof Element ? root : root.parentElement;
-  return Boolean(element?.closest("pre"));
+  return Boolean(getParentElement(root)?.closest("pre"));
 }
 
 /** Captures the text after a collapsed caret before restoring the pre-edit DOM. */
@@ -226,7 +225,7 @@ function getOriginalText(root: Text, records: MutationRecord[]) {
 
 /** Restores the earliest text value or undoes a sequence of DOM changes in reverse order. */
 function restoreOriginal(root: ContentNode, records: MutationRecord[]) {
-  const text = root instanceof Text ? getOriginalText(root, records) : undefined;
+  const text = isTextNode(root) ? getOriginalText(root, records) : undefined;
   if (text === undefined) {
     restoreMutations(records);
   } else {
@@ -258,7 +257,7 @@ function createStructuralEdits(
 ): NativeEdit[] {
   const edits: NativeEdit[] = [];
   for (const node of getRemovedNodes(records)) {
-    if (!(node instanceof Element) || !editor.contains(node)) {
+    if (!isElement(node) || !editor.contains(node)) {
       continue;
     }
     if (node.matches(ATOMIC_CONTENT)) {
@@ -294,13 +293,13 @@ function getEditablePrefix(before: string, after: string, suffix: string) {
  * @throws Error if the offset exceeds the original subtree's text.
  */
 function getTextPoint(root: ContentNode, offset: number, edge: RangeEdge): RangePoint {
-  if (root instanceof Text) {
+  if (isTextNode(root)) {
     return [root, offset];
   }
   const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let last: Text | undefined;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!(node instanceof Text)) {
+    if (!isTextNode(node)) {
       continue;
     }
     if (offset < node.length || (edge === "end" && offset === node.length)) {
@@ -360,7 +359,7 @@ export function parseTypedText(
   const [first] = records;
   const text = first?.target;
   const caret = selection && isSamePoint(selection.anchor, selection.focus) && selection.focus;
-  if (!(text instanceof Text) || !caret || caret[0] !== text) {
+  if (!isTextNode(text) || !caret || caret[0] !== text) {
     return;
   }
   if (!records.every(({ type, target }) => type === "characterData" && target === text)) {
@@ -399,7 +398,7 @@ export function parseNativeEdits(
   const root = getAffectedRoot(editor, records);
   const after = root.textContent ?? "";
   const shouldPreserveWhitespace = preservesWhitespace(root);
-  if (root instanceof Text && getOriginalText(root, records) === after) {
+  if (isTextNode(root) && getOriginalText(root, records) === after) {
     return;
   }
 

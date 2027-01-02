@@ -299,9 +299,11 @@ and may be shared, so `destroy()` removes one adoption of the default sheet and 
 instance's sheets, looked up from the instance's own built-in sheet on, rather than every
 occurrence.
 
-## Shadow DOM
+## Shadow DOM and same-origin iframes
 
-The host and all DOM operations use owner-document APIs. Mutation observation and range helpers
+The parent page can pass an editing host from a same-origin iframe to `InlineChangeEditor`.
+Use the guards in `src/dom/elements.ts` and `src/dom/events.ts` rather than `instanceof`:
+the frame has its own DOM and event constructors. Mutation observation and range helpers
 operate within the instance host. Where `Selection.getComposedRanges()` is implemented, selection
 helpers can find a composed range in a closed or open shadow root.
 
