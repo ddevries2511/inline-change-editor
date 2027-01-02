@@ -113,7 +113,9 @@ test.describe("editor options", () => {
   });
 
   test.describe("block marker display", () => {
-    test("it shows block marks by default", async ({ page }) => {
+    test("it shows block marks by default without exposing the pilcrow to screen readers", async ({
+      page,
+    }) => {
       const tracker = await page.evaluateHandle(async () => {
         const source = "/src/InlineChangeEditor.ts";
         const { InlineChangeEditor }: typeof import("@/InlineChangeEditor") = await import(source);
@@ -134,9 +136,9 @@ test.describe("editor options", () => {
         true,
       );
       await expect(host).toHaveAttribute("data-ice-show-block-markers");
-      expect(
-        await marker.evaluate((element) => getComputedStyle(element, "::before").content),
-      ).toBe('"¶"');
+      await expect(marker).toBeVisible();
+      expect(await marker.ariaSnapshot()).not.toContain("¶");
+      await expect(marker).toHaveCSS("content", '"¶" / ""', { pseudo: "before" });
       await tracker.evaluate((editor) => editor.destroy());
       await expect(host).not.toHaveAttribute("data-ice-show-block-markers");
     });
@@ -159,9 +161,7 @@ test.describe("editor options", () => {
         true,
       );
       await expect(host).toHaveAttribute("data-ice-show-block-markers");
-      expect(
-        await marker.evaluate((element) => getComputedStyle(element, "::before").content),
-      ).toBe('"¶"');
+      await expect(marker).toHaveCSS("content", '"¶" / ""', { pseudo: "before" });
 
       await tracker.evaluate((editor) => editor.destroy());
       await expect(host).not.toHaveAttribute("data-ice-show-block-markers");
@@ -646,10 +646,12 @@ test.describe("editor options", () => {
         style.textContent = styles;
         root.append(style);
         const content = document.createElement("div");
+        content.dataset.iceShowBlockMarkers = "";
         content.innerHTML = `
         <ins class="ice-insert" data-change-id="1">added<img><video></video><audio></audio></ins>
         <del class="ice-delete" data-change-id="2">removed<img><video></video><audio></audio></del>
         <span class="custom-insert" data-change-id="3" data-ice-change-type="ins">custom</span>
+        <del class="ice-delete" data-change-id="4" data-ice-block-tag="p"></del>
         <ins class="ice-insert">ordinary</ins>
       `;
         root.append(content);
@@ -658,13 +660,15 @@ test.describe("editor options", () => {
 
       const host = page.locator("#saved-markers");
       const insertions = host.locator("ins[data-change-id]");
-      const deletions = host.locator("del[data-change-id]");
+      const deletions = host.locator('del[data-change-id="2"]');
+      const boundary = host.locator("del[data-ice-block-tag]");
       const customInsertion = host.locator("span[data-change-id]");
       const ordinaryInsertion = host.locator("ins:not([data-change-id])");
 
       await expect(insertions).toHaveCSS("background-color", INSERTION_BACKGROUND);
       await expect(insertions).toHaveCSS("white-space", "pre-wrap");
       await expect(deletions).toHaveCSS("background-color", DELETION_BACKGROUND);
+      await expect(boundary).toHaveCSS("content", '"¶" / ""', { pseudo: "before" });
       for (const media of ["img", "video", "audio"]) {
         await expect(insertions.locator(media)).toHaveCSS("filter", INSERTION_FILTER);
         await expect(deletions.locator(media)).toHaveCSS("filter", DELETION_FILTER);

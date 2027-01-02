@@ -182,35 +182,25 @@ test.describe("change visibility", () => {
       const marker = host.locator(`${DELETION}[data-ice-block-tag="li"]`);
 
       expect(await getShowBlockMarkers()).toBe(true);
-      expect(
-        await marker.evaluate((element) => getComputedStyle(element, "::before").content),
-      ).toBe('"¶"');
+      await expect(marker).toHaveCSS("content", '"¶" / ""', { pseudo: "before" });
       expect(await toggleShowBlockMarkers(false)).toBe(false);
       expect(await getShowBlockMarkers()).toBe(false);
-      expect(
-        await marker.evaluate((element) => getComputedStyle(element, "::before").content),
-      ).toBe("none");
+      await expect(marker).toHaveCSS("content", "none", { pseudo: "before" });
       expect(await toggleShowBlockMarkers()).toBe(true);
       expect(await getShowBlockMarkers()).toBe(true);
-      expect(
-        await marker.evaluate((element) => getComputedStyle(element, "::before").content),
-      ).toBe('"¶"');
+      await expect(marker).toHaveCSS("content", '"¶" / ""', { pseudo: "before" });
       await expect(host).toHaveText("beforeafter");
 
       await setShowChanges(false);
       await expect(marker).toBeHidden();
       await setShowChanges(true);
       await expect(marker).toBeVisible();
-      expect(
-        await marker.evaluate((element) => getComputedStyle(element, "::before").content),
-      ).toBe('"¶"');
+      await expect(marker).toHaveCSS("content", '"¶" / ""', { pseudo: "before" });
       await setShowBlockMarkers(false);
       expect(await getShowBlockMarkers()).toBe(false);
       expect(await toggleShowBlockMarkers()).toBe(true);
       expect(await toggleShowBlockMarkers(false)).toBe(false);
-      expect(
-        await marker.evaluate((element) => getComputedStyle(element, "::before").content),
-      ).toBe("none");
+      await expect(marker).toHaveCSS("content", "none", { pseudo: "before" });
     });
 
     test("it keeps tracking edits while the changes are hidden", async ({ customEditor }) => {

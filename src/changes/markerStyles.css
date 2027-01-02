@@ -30,6 +30,7 @@
     :is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-block-tag]:empty
   )::before {
   content: "¶";
+  content: "¶" / "";
 }
 
 :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id])
