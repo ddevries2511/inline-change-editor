@@ -1,22 +1,20 @@
 /** Public editor API of the library build. All other modules are internal. */
 export { InlineChangeEditor } from "@/InlineChangeEditor";
 
-/** Configuration, change, marker and author types used by `InlineChangeEditor`. */
+/** Configuration, change, marker, author and stylesheet types used by `InlineChangeEditor`. */
 export type {
   ChangeType,
   EditorChange,
+  EditorStylesheet,
   EditorTarget,
   EditorUser,
-  EditorUserStyles,
   InlineChangeEditorConfig,
   MarkerDescriptionContext,
   MarkerDescriptionFormatter,
   MarkerConfig,
   MarkerOptions,
-  MarkerStyle,
   ResolvedEditorConfig,
   UpdatableOption,
-  UserMarkerStyles,
 } from "~/types/InlineChangeEditor";
 
 /** Command names and payload types accepted by the command API and event. */
