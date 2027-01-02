@@ -118,6 +118,10 @@ browser. The mutation observer collects the resulting DOM records. On `input`, t
 The replay can be bypassed when text was typed directly into the same author's insertion:
 the browser update is adopted in place and the insertion metadata is refreshed.
 
+Typing on an empty last line replaces the placeholder `<br>` that kept the line open. The replay
+keeps that break and inserts the text before it, so the text stays on the new line and the break
+is not tracked as deleted.
+
 Non-cancelable native text/deletion input is normally replayed if its browser edit differs
 from tracked markup. This is a browser compatibility measure, not an application mutation
 signal.
@@ -190,6 +194,14 @@ data-ice-block-separator
 Those attributes allow rejection of a native join to rebuild the original block and restore
 its attributes.
 
+A native paragraph split is tracked as an empty insertion with `data-ice-block-tag` set to the
+new block's tag, placed at the end of the first block (before a trailing placeholder `<br>`). It
+is added in the same history step as the split. Text typed next to it goes before it rather than
+inside it, and it never merges with adjacent insertions. Deleting the current author's pending
+split removes the marker instead of creating a block-boundary deletion. A non-splitting paragraph
+edit, such as leaving a list, removes the current author's split markers that no longer precede a
+block.
+
 Insertion operations extend the current author's adjacent insertion when possible. Otherwise,
 they split the current structure and create a marker. Deletion operations:
 
@@ -201,8 +213,9 @@ they split the current structure and create a marker. Deletion operations:
 ## Change resolution
 
 Accepting an insertion keeps its content and removes the insertion wrapper. Rejecting an
-insertion removes it. Accepting a deletion removes it. Rejecting a deletion unwraps the
-deletion and restores live text.
+insertion removes it; rejecting a block-break insertion also joins the following block into its
+block. Accepting a deletion removes it. Rejecting a deletion unwraps the deletion and restores
+live text.
 
 Resolution processes markers in reverse document order to keep nested ranges valid. One
 `acceptAll()` or `rejectAll()` starts one history step.
@@ -253,8 +266,8 @@ history.
 
 `setShowChanges(false)` adds `data-ice-hide-changes` to the host and calls a stylesheet
 reflection function. Insertions become plain live text and deletions remain in the DOM but
-are hidden. Empty block-boundary deletions remain hidden unless block markers are enabled.
-Visibility state is never an undo step.
+are hidden. Empty block-break insertions and deletions are hidden too, and otherwise show a block
+mark only when block markers are enabled. Visibility state is never an undo step.
 
 Fully deleted containers are hidden with scoped CSS because removing them from the DOM would
 change the document. Their live text/media state determines whether a container remains visible.

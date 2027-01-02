@@ -9,7 +9,7 @@ import {
   setInitialText,
   startComposition,
 } from "@helpers/nativeInput";
-import { expectCaretAt } from "@helpers/selection";
+import { expectCaretAt, placeCaret } from "@helpers/selection";
 import { PARAGRAPH_TEXT } from "@mocks";
 import { expect } from "@playwright/test";
 
@@ -70,6 +70,25 @@ test.describe("native input behavior", () => {
       await autocorrect(pre, { from: "left\nright", to: "leftright" });
 
       await expect(pre.locator(markerSelector("del"))).toHaveText("\n");
+    });
+
+    test("it keeps text typed after a trailing line break on the new line", async ({
+      editor,
+      paragraph,
+      insertions,
+      deletions,
+    }) => {
+      await placeCaret(paragraph, "end");
+      await editor.press("Shift+Enter");
+      await editor.pressSequentially("new");
+
+      // The text replaces the break holding the empty line open, so it follows the line break.
+      await expect(insertions).toHaveText("new");
+      await expect(deletions).toHaveCount(0);
+      expect(await insertions.evaluate((insertion) => insertion.previousSibling?.nodeName)).toBe(
+        "BR",
+      );
+      await expectCaretAt(paragraph, `${PARAGRAPH_TEXT}new`.length);
     });
 
     test("it keeps graphemes and the caret intact when autocorrect skips beforeinput", async ({

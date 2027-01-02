@@ -1,10 +1,11 @@
-import { getBlockBoundary, joinBlocks } from "@/changes/blocks";
+import { deletePlaceholderBreak, getBlockBoundary, joinBlocks } from "@/changes/blocks";
 import {
   createChangeId,
   createMarker,
   finalizeMarker,
   getMarkerSelector,
   getMergeCandidate,
+  getTrailingBlockBreak,
   splitMarker,
   updateMarkerMetadata,
 } from "@/changes/markers";
@@ -301,6 +302,21 @@ function getDeletionRuns(
 }
 
 /**
+ * Removes the current author's pending block-break insertion from the end of a block, so deleting
+ * that break cancels it rather than marking it deleted.
+ *
+ * @returns Whether a break was removed.
+ */
+function cancelOwnBlockBreak({ config }: MarkerContext, block: Element) {
+  const marker = getTrailingBlockBreak(config.markers, block);
+  if (!marker || marker.dataset.userId !== config.user.id) {
+    return false;
+  }
+  marker.remove();
+  return true;
+}
+
+/**
  * Deletes inline pieces right to left, so editing a part never moves the parts before it. Browsers
  * update every live range on each DOM change until it is garbage collected, so the parts are static
  * and only the caret and a reused scratch range are live.
@@ -317,7 +333,12 @@ export function deleteContent(
 ) {
   // Sibling blocks crossed by the range are joined first, so the parts can be wrapped inline.
   const blockChangeId = createChangeId();
-  const joined = joinBlocks(context.editor, range, (_first, block, separator) => {
+  const joined = joinBlocks(context.editor, range, (first, block, separator) => {
+    if (cancelOwnBlockBreak(context, first)) {
+      deletePlaceholderBreak(first);
+      deletePlaceholderBreak(block);
+      return;
+    }
     const marker = createMarker(context, "del");
     marker.dataset.iceBlockTag = block.localName;
     marker.dataset.iceBlockSeparator = separator;

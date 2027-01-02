@@ -1,5 +1,10 @@
 import { deleteContent, getDeletionRange } from "@/changes/deletion";
-import { adoptTypedText, insertContent } from "@/changes/insertion";
+import {
+  adoptTypedText,
+  insertContent,
+  markBlockBreak,
+  removeOrphanedBlockBreaks,
+} from "@/changes/insertion";
 import {
   getChangeRanges,
   getChanges,
@@ -388,9 +393,28 @@ export class InlineChangeEditor {
     if (batch?.diff || unannounced) {
       this.finishNativeInput(event.inputType);
     } else if (batch) {
-      this.recorder.record(event.inputType);
+      this.recordNativeInput(event.inputType);
     }
   };
+
+  /**
+   * Records an edit the browser applied itself as one undo step. A paragraph split also tracks the
+   * block break it inserted in that step; any other paragraph edit drops the breaks it orphaned.
+   */
+  private recordNativeInput(inputType: string) {
+    const caret = inputType === "insertParagraph" && getSelectedRange(this.editor);
+    if (caret) {
+      const records = this.recorder.collect();
+      const context = this.markerContext();
+      const mark = () =>
+        markBlockBreak(context, caret.startContainer, records)
+        || removeOrphanedBlockBreaks(context);
+      if (this.recorder.complete(inputType, mark)) {
+        return;
+      }
+    }
+    this.recorder.record(inputType);
+  }
 
   /** Collects all candidate updates of an IME composition in a single edit. */
   private readonly handleCompositionStart = () => {
@@ -682,8 +706,8 @@ export class InlineChangeEditor {
   }
 
   /**
-   * Shows or hides block marks on empty block-boundary deletions. Marks stay hidden while changes
-   * are hidden. Does nothing once the instance is destroyed.
+   * Shows or hides block marks on empty block-break insertions and deletions. Marks stay hidden
+   * while changes are hidden. Does nothing once the instance is destroyed.
    */
   public setShowBlockMarkers(shouldShow: boolean) {
     if (this.lifetime.signal.aborted) {

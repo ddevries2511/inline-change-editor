@@ -14,7 +14,7 @@ export interface MarkerDescriptionContext {
   lastUpdatedAt: string;
   /** Text represented by the marker, available to custom formatters. */
   text: string;
-  /** Original block tag for an empty block-boundary deletion. */
+  /** Original block tag for an empty block-break insertion or deletion. */
   blockTag?: string;
 }
 
@@ -58,7 +58,7 @@ export interface InlineChangeEditorConfig {
   display?: {
     /** Whether changes start shown, rather than hidden to read the text as if they were accepted. */
     showChanges?: boolean;
-    /** Whether empty block-boundary deletions start with a visible block mark. */
+    /** Whether empty block-break insertions and deletions start with a visible block mark. */
     showBlockMarkers?: boolean;
     /**
      * Whether authors receive different palette colors instead of the shared colors. Adopted

@@ -1,29 +1,72 @@
+import { deletePlaceholderBreak, getAdjacentBlock, getSplitBlocks } from "@/changes/blocks";
 import {
   createMarker,
   finalizeMarker,
+  getBlockBreakSelector,
   getMarkerAt,
   getMergeCandidate,
   splitMarker,
   updateMarkerMetadata,
 } from "@/changes/markers";
-import { isBRElement, isTextNode } from "@/dom/elements";
+import { BLOCKS, getClosestWithin, isBRElement, isTextNode } from "@/dom/elements";
 import type { InsertionContent, MarkerContext } from "~/types/changes";
 import type { TypedText } from "~/types/input";
 
-/** Removes the lone break browsers use to keep an empty block editable. */
-function deletePlaceholderBreak(container: Node) {
-  if (container.childNodes.length === 1 && isBRElement(container.firstChild)) {
-    container.firstChild.remove();
+/**
+ * Tracks the block break that a native paragraph split inserted before the caret's block with an
+ * empty marker at the end of the block before it. The marker goes before a trailing break, which
+ * keeps an empty block editable.
+ *
+ * @param records - Mutations of the split.
+ * @returns Whether a split was found and marked.
+ */
+export function markBlockBreak(
+  context: MarkerContext,
+  caret: Node,
+  records: readonly MutationRecord[],
+) {
+  const blocks = getSplitBlocks(context.editor, caret, records);
+  if (!blocks) {
+    return false;
   }
+  const { first, second } = blocks;
+  const marker = createMarker(context, "ins");
+  marker.dataset.iceBlockTag = second.localName;
+  first.insertBefore(marker, isBRElement(first.lastChild) ? first.lastChild : null);
+  updateMarkerMetadata(context, marker);
+  return true;
 }
 
 /**
- * Moves the insertion point outside deletions and other authors' changes.
+ * Removes the current author's block-break insertions that no longer precede a block, as when Enter
+ * in an empty list item leaves the list and the item the break created is replaced by a block after
+ * the list. List structure is not tracked, so neither is that break.
+ *
+ * @returns Whether a break was removed.
+ */
+export function removeOrphanedBlockBreaks({ editor, config }: MarkerContext) {
+  const selector = getBlockBreakSelector(config.markers, "ins");
+  const orphans = [...editor.querySelectorAll<HTMLElement>(selector)].filter((marker) => {
+    const block = getClosestWithin(editor, marker, BLOCKS);
+    return marker.dataset.userId === config.user.id && (!block || !getAdjacentBlock(block, false));
+  });
+  orphans.forEach((marker) => marker.remove());
+  return orphans.length > 0;
+}
+
+/**
+ * Moves the insertion point outside deletions and other authors' changes. A block-break insertion
+ * is empty, so the point moves before it instead of splitting it.
  *
  * @returns The current user's insertion if it can be extended, otherwise null.
  */
 function prepareInsertion(context: MarkerContext, range: Range) {
   deletePlaceholderBreak(range.startContainer);
+  const blockBreak = getMarkerAt(context, range.startContainer, "ins");
+  if (blockBreak?.dataset.iceBlockTag) {
+    range.setStartBefore(blockBreak);
+    range.collapse(true);
+  }
   const deletion = getMarkerAt(context, range.startContainer, "del");
   const insertion = getMarkerAt(context, range.startContainer, "ins");
   if (!deletion && insertion?.dataset.userId === context.config.user.id) {
@@ -114,8 +157,12 @@ export function adoptTypedText(context: MarkerContext, typed: TypedText) {
   }
 
   // A replay would turn typed no-break spaces into spaces, which can't be done in place
-  // without moving the caret.
-  if (insertion.dataset.userId !== context.config.user.id || typed.data.includes("\u00a0")) {
+  // without moving the caret. Text typed into an empty block-break marker belongs beside it.
+  if (
+    insertion.dataset.userId !== context.config.user.id
+    || insertion.dataset.iceBlockTag
+    || typed.data.includes("\u00a0")
+  ) {
     return false;
   }
   updateMarkerMetadata(context, insertion);

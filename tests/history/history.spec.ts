@@ -302,9 +302,11 @@ test.describe("history behavior", () => {
 
       await editor.press("Enter");
 
-      // The browser splits the tracked insertion between "a" and "bc".
+      // The browser splits the tracked insertion between "a" and "bc", after which the editor
+      // tracks the paragraph break.
       const nextParagraph = editor.getByRole("paragraph").nth(1);
-      await expect(insertions).toHaveText("a");
+      await expect(insertions).toHaveText(["a", ""]);
+      await expect(insertions.last()).toHaveAttribute("data-ice-block-tag", "p");
       await expect(nextParagraph.locator(markerSelector("ins"))).toHaveText("bc");
       const afterSplit = await editor.innerHTML();
 

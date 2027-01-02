@@ -112,8 +112,10 @@ Hello
 `data-last-change-timestamp` is updated when a change is edited. Markers split across table
 cells or block boundaries share a stable `data-change-id`.
 
-Formatting, lists and paragraph splitting are not tracked. Native paragraph joins create a
-deletion marker at the boundary so rejection can restore the removed block.
+Formatting, list structure and `<br>` line breaks are not tracked. A native paragraph split
+creates an empty insertion marker at the end of the first block, so rejecting it joins the blocks
+again; deleting your own pending split removes it without a deletion marker. Native paragraph joins
+create a deletion marker at the boundary so rejection can restore the removed block.
 
 ## Configuration
 
@@ -125,7 +127,7 @@ frozen, and the `CSSStyleSheet` objects in it are retained by reference.
 | --------------------------------------- | ----------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
 | `tracking.enabled`                      | `boolean`                     | `true`                                     | Whether tracking starts enabled. The host remains editable.                           |
 | `display.showChanges`                   | `boolean`                     | `true`                                     | Whether markers start visible.                                                        |
-| `display.showBlockMarkers`              | `boolean`                     | `true`                                     | Whether empty block-boundary deletions show a pilcrow.                                |
+| `display.showBlockMarkers`              | `boolean`                     | `true`                                     | Whether empty block-break insertions and deletions show a pilcrow.                    |
 | `display.differentialColors`            | `boolean`                     | `true`                                     | Use a distinct default palette for each author; `false` uses shared green/red colors. |
 | `changes.cleanupEmptyShells`            | `boolean`                     | `true`                                     | Remove empty structural wrappers when resolving changes.                              |
 | `changes.allowEditingOtherUsersChanges` | `boolean`                     | `true`                                     | Allow edits that touch another user's insertion.                                      |
@@ -187,7 +189,7 @@ trusted.
 | `executeCommand(command, options?)`                                   | Applies an edit or history command and reports whether content changed.           |
 | `setEnabled(enabled)` / `toggleEnabled(force?)`                       | Pause or resume tracking.                                                         |
 | `setShowChanges(show)` / `toggleShowChanges(force?)`                  | Show or hide changes.                                                             |
-| `setShowBlockMarkers(show)` / `toggleShowBlockMarkers(force?)`        | Show or hide block-boundary pilcrows.                                             |
+| `setShowBlockMarkers(show)` / `toggleShowBlockMarkers(force?)`        | Show or hide block-break pilcrows.                                                |
 | `setDifferentialColors(enabled)`                                      | Enable or disable the default per-author marker color palette.                    |
 | `setCleanupEmptyShells(cleanup)` / `toggleCleanupEmptyShells(force?)` | Configure structural cleanup.                                                     |
 | `setAllowEditingOtherUsersChanges(allow)`                             | Permit or prevent edits touching another author's insertion.                      |
@@ -347,7 +349,7 @@ adds or edits while the editor is active.
 | Attribute                     | Element | Present when                                                               |
 | ----------------------------- | ------- | -------------------------------------------------------------------------- |
 | `data-ice-hide-changes`       | Host    | Changes are hidden.                                                        |
-| `data-ice-show-block-markers` | Host    | Empty block-boundary deletions show a pilcrow.                             |
+| `data-ice-show-block-markers` | Host    | Empty block-break insertions and deletions show a pilcrow.                 |
 | `data-ice-shared-colors`      | Host    | `display.differentialColors` is `false`.                                   |
 | `data-ice-change-type`        | Marker  | Always; `ins` for insertions and `del` for deletions.                      |
 | `data-ice-user-style`         | Marker  | The marker has a `data-user-id`; its value is a palette index, `0` to `9`. |

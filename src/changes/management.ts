@@ -1,6 +1,12 @@
-import { getMarkerLastUpdatedAt, getMarkerSelector, getMarkerType } from "@/changes/markers";
+import { joinNextBlock } from "@/changes/blocks";
+import {
+  getMarkerLastUpdatedAt,
+  getMarkerSelector,
+  getMarkerType,
+  getTrailingBlockBreak,
+} from "@/changes/markers";
 import { isCleanupEmptyShellsEnabled } from "@/configuration";
-import { BLOCKS } from "@/dom/elements";
+import { BLOCKS, getClosestWithin } from "@/dom/elements";
 import { createPurifierCache } from "@/dom/sanitize";
 import type { ChangeManagementContext, ChangeResolutionContext } from "~/types/changes";
 import type { DocumentWindow } from "~/types/dom";
@@ -197,6 +203,23 @@ function restoreJoinedBlock(marker: HTMLElement, view: DocumentWindow | null) {
   return true;
 }
 
+/**
+ * Rejects a block-break insertion, joining the blocks it split. A break that was since joined by a
+ * deletion leaves content after its marker, and only the marker is removed.
+ */
+function rejectBlockBreak({ editor, config }: ChangeResolutionContext, marker: HTMLElement) {
+  if (!marker.dataset.iceBlockTag) {
+    return false;
+  }
+  const block = getClosestWithin(editor, marker, BLOCKS);
+  const isLive = block && getTrailingBlockBreak(config.markers, block) === marker;
+  marker.remove();
+  if (isLive) {
+    joinNextBlock(block);
+  }
+  return true;
+}
+
 /** Resolves markers in reverse document order so nested and split blocks remain valid. */
 function resolveMarkers(
   context: ChangeResolutionContext,
@@ -210,6 +233,10 @@ function resolveMarkers(
   markers.toReversed().forEach((marker) => {
     const changeType = getMarkerType(marker, config.markers);
     if (!changeType) {
+      return;
+    }
+    if (!shouldAccept && changeType === "ins" && rejectBlockBreak(context, marker)) {
+      hasChanged = true;
       return;
     }
     const shouldDelete =

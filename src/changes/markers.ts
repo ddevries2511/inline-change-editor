@@ -1,3 +1,4 @@
+import { isAtBlockEnd } from "@/changes/blocks";
 import { applyMarkerStyleAttributes } from "@/changes/markerStyles";
 import { isAllowEditingOtherUsersChangesEnabled } from "@/configuration";
 import { getClosestWithin, hasContent, isHTMLElement, isTextNode } from "@/dom/elements";
@@ -17,6 +18,21 @@ function getMarkerClasses(config: MarkerConfig, changeType: ChangeType) {
 export function getMarkerSelector(config: MarkerConfig, changeType: ChangeType) {
   const classes = getMarkerClasses(config, changeType).map((name) => `.${CSS.escape(name)}`);
   return `${CSS.escape(config.tags[changeType])}${classes.join("")}[data-change-id]`;
+}
+
+/** Selects the markers of inserted or deleted block breaks. */
+export function getBlockBreakSelector(config: MarkerConfig, changeType: ChangeType) {
+  return `${getMarkerSelector(config, changeType)}[data-ice-block-tag]`;
+}
+
+/**
+ * Finds the insertion of the break after a block. Its marker ends the block until the break is
+ * joined, which leaves the joined content after it.
+ */
+export function getTrailingBlockBreak(config: MarkerConfig, block: Element) {
+  const selector = getBlockBreakSelector(config, "ins");
+  const marker = [...block.querySelectorAll<HTMLElement>(selector)].at(-1);
+  return marker && isAtBlockEnd(block, marker) ? marker : undefined;
 }
 
 /** Finds the nearest enclosing marker of the requested type within the editor. */

@@ -244,6 +244,135 @@ test.describe("block boundary behavior", () => {
     });
   });
 
+  test.describe("tracking inserted block breaks", () => {
+    test("it tracks a list-item break inserted after accepting its deletion", async ({ page }) => {
+      const tracker = await page.evaluateHandle(async () => {
+        const source = "/src/InlineChangeEditor.ts";
+        const { InlineChangeEditor }: typeof import("@/InlineChangeEditor") = await import(source);
+        const host = document.createElement("div");
+        host.id = "list-item-split";
+        host.innerHTML = "<ul><li>First</li><li>Second</li></ul>";
+        document.body.append(host);
+        return new InlineChangeEditor(host);
+      });
+      const host = page.locator("#list-item-split");
+      const listItems = host.getByRole("listitem");
+      const first = listItems.first();
+
+      await placeCaret(first, "end");
+      await page.keyboard.press("Delete");
+      await tracker.evaluate((editor) => editor.acceptAll());
+      await expect(listItems).toHaveText(["FirstSecond"]);
+
+      await placeCaret(first, "First".length);
+      await page.keyboard.press("Enter");
+
+      // The new break is an empty insertion at the end of the first item, like a deleted break.
+      const blockBreak = first.locator(`${markerSelector("ins")}[data-ice-block-tag="li"]`);
+      await expect(listItems).toHaveText(["First", "Second"]);
+      await expect(blockBreak).toHaveCount(1);
+      await expect(blockBreak).toHaveAttribute("aria-label", /^Insertion: block break/);
+      const changes = await tracker.evaluate((editor) => editor.getChanges());
+      expect(changes).toMatchObject([{ type: "ins", text: "" }]);
+
+      await tracker.evaluate((editor) => editor.rejectAll());
+
+      // Rejecting the break joins the items again.
+      await expect(host).toHaveJSProperty("innerHTML", "<ul><li>FirstSecond</li></ul>");
+    });
+
+    test("leaving a list drops the break of the item it removes", async ({ editor }) => {
+      const list = editor.getByRole("list").first();
+      const items = list.getByRole("listitem");
+      const count = await items.count();
+      const blockBreaks = list.locator(`${markerSelector("ins")}[data-ice-block-tag="li"]`);
+      await placeCaret(items.last(), "end");
+      await editor.press("Enter");
+      await expect(items).toHaveCount(count + 1);
+      await expect(blockBreaks).toHaveCount(1);
+
+      await editor.press("Enter");
+
+      // The empty item becomes a block after the list, which is untracked like list structure.
+      await expect(items).toHaveCount(count);
+      await expect(blockBreaks).toHaveCount(0);
+    });
+
+    test("accepting an inserted block break keeps the blocks split", async ({
+      page,
+      editor,
+      paragraph,
+    }) => {
+      await placeCaret(paragraph, "para".length);
+      await editor.press("Enter");
+      await expect(
+        paragraph.locator(`${markerSelector("ins")}[data-ice-block-tag="p"]`),
+      ).toHaveCount(1);
+
+      await page.locator("#accept-all-changes").click();
+
+      await expect(editor.getByRole("paragraph").nth(1)).toHaveText("graph");
+      await expect(paragraph).toHaveJSProperty("innerHTML", "para");
+    });
+
+    test("deleting your own inserted block break removes it without a deletion", async ({
+      editor,
+      paragraph,
+      insertions,
+      deletions,
+    }) => {
+      const paragraphs = editor.getByRole("paragraph");
+      const count = await paragraphs.count();
+      await placeCaret(paragraph, "para".length);
+      await editor.press("Enter");
+      await expect(paragraphs).toHaveCount(count + 1);
+
+      await editor.press("Backspace");
+
+      // The pending break is cancelled, leaving the original paragraph untouched.
+      await expect(paragraphs).toHaveCount(count);
+      await expect(paragraph).toHaveJSProperty("innerHTML", PARAGRAPH_TEXT);
+      await expect(insertions).toHaveCount(0);
+      await expect(deletions).toHaveCount(0);
+      await expectCaretAt(paragraph, "para".length);
+    });
+
+    test("rejecting a block break another author joined leaves later blocks apart", async ({
+      page,
+    }) => {
+      const tracker = await page.evaluateHandle(async () => {
+        const source = "/src/InlineChangeEditor.ts";
+        const { InlineChangeEditor }: typeof import("@/InlineChangeEditor") = await import(source);
+        const host = document.createElement("div");
+        host.id = "joined-split";
+        host.innerHTML = "<p>FirstSecond</p><p>Third</p>";
+        document.body.append(host);
+        return new InlineChangeEditor(host);
+      });
+      const host = page.locator("#joined-split");
+      const paragraphs = host.getByRole("paragraph");
+      await placeCaret(paragraphs.first(), "First".length);
+      await page.keyboard.press("Enter");
+      await expect(paragraphs).toHaveText(["First", "Second", "Third"]);
+
+      await tracker.evaluate((editor) => editor.setUser({ id: "reviewer", name: "Reviewer" }));
+      await placeCaret(paragraphs.nth(1), "start");
+      await page.keyboard.press("Backspace");
+
+      // Another author's break is marked deleted rather than cancelled.
+      await expect(host.locator(`${markerSelector("del")}[data-ice-block-tag="p"]`)).toHaveCount(1);
+
+      await tracker.evaluate((editor) => {
+        const deletion = editor.getChanges().find(({ type }) => type === "del");
+        editor.acceptChange(deletion?.id ?? "");
+        editor.rejectAll();
+      });
+
+      // The accepted join removed the break, so rejecting its insertion joins nothing else.
+      await expect(paragraphs).toHaveText(["FirstSecond", "Third"]);
+    });
+  });
+
   test.describe("insertion and selection at block boundaries", () => {
     test("it splits an insertion at a block boundary", async ({
       editor,
@@ -266,11 +395,14 @@ test.describe("block boundary behavior", () => {
       await expect(paragraph).toHaveText(`${PARAGRAPH_TEXT}dyna`);
       await expect(nextParagraph).toHaveText("mic text");
 
-      // Both fragments keep the original change ID, with the caret before the second fragment.
-      await expect(insertions).toHaveText("dyna");
+      // Both fragments keep the original change ID, with the caret before the second fragment. The
+      // break itself is a separate, empty insertion at the end of the first paragraph.
+      const blockBreak = paragraph.locator(`${markerSelector("ins")}[data-ice-block-tag="p"]`);
+      await expect(insertions).toHaveText(["dyna", ""]);
       await expect(nextInsertion).toHaveText("mic text");
-      await expect(insertions).toHaveAttribute("data-change-id", changeId);
+      await expect(insertions.first()).toHaveAttribute("data-change-id", changeId);
       await expect(nextInsertion).toHaveAttribute("data-change-id", changeId);
+      await expect(blockBreak).not.toHaveAttribute("data-change-id", changeId);
       await expectCaretAt(nextParagraph, 0);
     });
 
