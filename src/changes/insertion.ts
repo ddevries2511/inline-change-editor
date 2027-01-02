@@ -6,12 +6,13 @@ import {
   splitMarker,
   updateMarkerMetadata,
 } from "@/changes/markers";
+import { isBRElement, isTextNode } from "@/dom/elements";
 import type { InsertionContent, MarkerContext } from "~/types/changes";
 import type { TypedText } from "~/types/input";
 
 /** Removes the lone break browsers use to keep an empty block editable. */
 function deletePlaceholderBreak(container: Node) {
-  if (container.childNodes.length === 1 && container.firstChild instanceof HTMLBRElement) {
+  if (container.childNodes.length === 1 && isBRElement(container.firstChild)) {
     container.firstChild.remove();
   }
 }
@@ -58,7 +59,7 @@ function finishInsertion(range: Range, marker: HTMLElement, after: Node) {
  * @throws Error if the fragment is empty, leaving no node to place the caret after.
  */
 export function insertContent(context: MarkerContext, range: Range, content: InsertionContent) {
-  const last = content instanceof Text ? content : content.lastChild;
+  const last = isTextNode(content) ? content : content.lastChild;
   if (!last) {
     throw new Error("Cannot insert an empty fragment");
   }
@@ -84,7 +85,7 @@ function appendToPrecedingInsertion(context: MarkerContext, { text, offset, data
   const insertion = getMergeCandidate(context, text.previousSibling, "ins");
   const edge = insertion?.lastChild;
   // A replay would also remove the node if no text remained in it.
-  if (!insertion || !(edge instanceof Text) || offset || data.length === text.length) {
+  if (!insertion || !isTextNode(edge) || offset || data.length === text.length) {
     return false;
   }
 

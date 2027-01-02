@@ -1,6 +1,6 @@
 import { applyMarkerStyleAttributes } from "@/changes/markerStyles";
 import { isAllowEditingOtherUsersChangesEnabled } from "@/configuration";
-import { getClosestWithin, hasContent } from "@/dom/elements";
+import { getClosestWithin, hasContent, isHTMLElement, isTextNode } from "@/dom/elements";
 import type { MarkerContext } from "~/types/changes";
 import type {
   ChangeType,
@@ -57,7 +57,7 @@ export function getMergeCandidate(
   node: ChildNode | null,
   changeType: ChangeType,
 ) {
-  return node instanceof HTMLElement
+  return isHTMLElement(node)
     && node.matches(getMarkerSelector(config.markers, changeType))
     && !node.hasAttribute("data-ice-block-tag")
     && node.dataset.userId === config.user.id
@@ -185,7 +185,7 @@ export function updateMarkerMetadata(
 /** Removes empty text nodes left by splitting text at either edge of a marker. */
 function deleteEmptyTextSiblings(marker: HTMLElement) {
   for (const node of [marker.previousSibling, marker.nextSibling]) {
-    if (node instanceof Text && !node.length) {
+    if (isTextNode(node) && !node.length) {
       node.remove();
     }
   }
@@ -255,7 +255,7 @@ export function splitMarker(context: MarkerContext, range: Range, marker: HTMLEl
   } else {
     updateMarkerDescription(context, marker);
   }
-  if (right instanceof HTMLElement) {
+  if (isHTMLElement(right)) {
     if (!hasContent(right)) {
       right.remove();
     } else {

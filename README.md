@@ -433,7 +433,8 @@ native-edit replay, history, marker resolution, paste, shadow DOM and testing ar
 - [ ] Implement and test plugin registration, initialization, and teardown.
 - [ ] Add real-browser integration tests for classic iframe and inline modes, including editing,
       selection, change resolution, content replacement, undo/redo, and teardown.
-- [ ] Investigate and address cross-realm DOM compatibility in classic iframe mode.
+- [x] Support cross-realm DOM nodes and input events in same-origin iframe editors, including
+      hosts inside shadow roots.
 - [ ] Decide how TinyMCE's undo manager and the library's history will be coordinated.
 - [ ] Verify marker tags, authorship, timestamps, IDs, and block-join metadata survive TinyMCE
       content filtering and serialization round trips.

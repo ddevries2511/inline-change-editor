@@ -1,3 +1,4 @@
+import { isShadowRoot } from "@/dom/elements";
 import type { RangePoint, SavedSelection, SelectionStep } from "~/types/dom";
 
 /** Compares both the DOM container and its text or child offset. */
@@ -11,7 +12,7 @@ export function isSamePoint([node, offset]: RangePoint, other: RangePoint) {
  */
 function getSelectionBounds(editor: HTMLElement, selection: Selection): AbstractRange | undefined {
   const root = editor.getRootNode();
-  if (root instanceof ShadowRoot) {
+  if (isShadowRoot(root)) {
     if (typeof selection.getComposedRanges !== "function") {
       return;
     }

@@ -13,6 +13,8 @@ import {
   getClosestWithin,
   getInlineParts,
   hasContent,
+  isElement,
+  isTextNode,
   normalizeText,
 } from "@/dom/elements";
 import { applyInReverse } from "@/dom/mutations";
@@ -25,7 +27,7 @@ function getAdjacentNode(
   { startContainer, startOffset }: Range,
   isBackward: boolean,
 ): ChildNode | null {
-  if (startContainer instanceof Text) {
+  if (isTextNode(startContainer)) {
     if (startOffset !== (isBackward ? 0 : startContainer.length)) {
       return null;
     }
@@ -42,7 +44,7 @@ function getAdjacentNode(
 function skipAdjacentDeletions(range: Range, isBackward: boolean, selector: string) {
   let node = getAdjacentNode(range, isBackward);
   let last: Element | undefined;
-  while (node instanceof Element && node.matches(selector)) {
+  while (isElement(node) && node.matches(selector)) {
     last = node;
     node = isBackward ? node.previousSibling : node.nextSibling;
   }
@@ -127,12 +129,12 @@ export function getDeletionRange(
 
 /** Returns the node whose enclosing markers apply to a part: its text or the element's parent. */
 function getPartContainer(part: InlinePart): Node {
-  return part instanceof Element ? (part.parentNode ?? part) : part.text;
+  return isElement(part) ? (part.parentNode ?? part) : part.text;
 }
 
 /** Collapses a range at the start or end of a part. */
 function collapseAt(range: Range, part: InlinePart, isAtStart: boolean) {
-  if (!(part instanceof Element)) {
+  if (!isElement(part)) {
     range.setStart(part.text, isAtStart ? part.start : part.end);
   } else if (isAtStart) {
     range.setStartBefore(part);
@@ -149,7 +151,7 @@ function deleteFromOwnInsertion(
   insertion: HTMLElement,
   shouldKeepEmpty: boolean,
 ) {
-  if (part instanceof Element) {
+  if (isElement(part)) {
     part.remove();
   } else {
     part.text.deleteData(part.start, part.end - part.start);
@@ -178,7 +180,7 @@ function insertedPart(
   splitMarker(context, range, insertion);
   collapseAt(range, part, true);
   const middle = splitMarker(context, range, insertion);
-  if (!(middle instanceof Element)) {
+  if (!isElement(middle)) {
     throw new Error("Expected the inserted part in a marker");
   }
   return middle;
@@ -205,7 +207,7 @@ function extendTextDeletion(context: MarkerContext, { text, start, end }: TextPa
     return;
   }
   const edge = isPrefix ? marker.lastChild : marker.firstChild;
-  if (!(edge instanceof Text)) {
+  if (!isTextNode(edge)) {
     return;
   }
 
@@ -230,7 +232,7 @@ function selectedText({ text, start, end }: TextPart) {
  * handles slowly in a focused editor.
  */
 function wrapParts(run: InlinePart[], marker: HTMLElement) {
-  const nodes = run.map((part) => (part instanceof Element ? part : selectedText(part)));
+  const nodes = run.map((part) => (isElement(part) ? part : selectedText(part)));
   const [first] = nodes;
   const parent = first.parentNode;
   const next = nodes.at(-1)?.nextSibling ?? null;
@@ -242,7 +244,7 @@ function wrapParts(run: InlinePart[], marker: HTMLElement) {
 function createDeletionMarker(context: MarkerContext, run: InlinePart[], changeId?: string) {
   const [part] = run;
   const extended =
-    run.length === 1 && !(part instanceof Element) ? extendTextDeletion(context, part) : undefined;
+    run.length === 1 && !isElement(part) ? extendTextDeletion(context, part) : undefined;
   if (extended) {
     return extended;
   }
@@ -254,15 +256,15 @@ function createDeletionMarker(context: MarkerContext, run: InlinePart[], changeI
 
 /** Returns the node a part lies in: its text node, or the element itself. */
 function getPartNode(part: InlinePart) {
-  return part instanceof Element ? part : part.text;
+  return isElement(part) ? part : part.text;
 }
 
 /** Whether a part ends exactly where the next one starts, between two sibling nodes. */
 function adjoins(left: InlinePart, right: InlinePart) {
   return (
     getPartNode(left).nextSibling === getPartNode(right)
-    && (left instanceof Element || left.end === left.text.length)
-    && (right instanceof Element || right.start === 0)
+    && (isElement(left) || left.end === left.text.length)
+    && (isElement(right) || right.start === 0)
   );
 }
 
