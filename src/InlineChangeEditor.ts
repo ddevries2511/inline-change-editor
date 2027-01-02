@@ -15,12 +15,17 @@ import {
   getMarkerDescription,
   getMarkerSelector,
 } from "@/changes/markers";
-import { SHOW_BLOCK_MARKERS_ATTRIBUTE } from "@/changes/markerStyles";
+import {
+  applyMarkerStyleAttributes,
+  SHARED_COLORS_ATTRIBUTE,
+  SHOW_BLOCK_MARKERS_ATTRIBUTE,
+} from "@/changes/markerStyles";
 import { adoptMarkerStyles } from "@/changes/styles";
 import { getCurrentContent, writeClipboard } from "@/clipboard/copy";
 import {
   isAllowEditingOtherUsersChangesEnabled,
   isCleanupEmptyShellsEnabled,
+  isDifferentialColorsEnabled,
   isShowBlockMarkersEnabled,
   isShowChangesEnabled,
   isTrackingEnabled,
@@ -85,9 +90,6 @@ export class InlineChangeEditor {
   /** Updates the host and its stylesheet without modifying the editable content. */
   private readonly reflectShowChanges: (shouldShow: boolean) => void;
 
-  /** Updates the adopted stylesheet when differential author colors are toggled. */
-  private readonly reflectDifferentialColors: () => void;
-
   /** Resolved configuration shared by editor operations and their contexts. */
   private readonly config: ResolvedEditorConfig = {
     tracking: { enabled: true },
@@ -99,7 +101,7 @@ export class InlineChangeEditor {
       tags: { ins: "ins", del: "del" },
       classes: { ins: "ice-insert", del: "ice-delete" },
     },
-    styles: {},
+    stylesheets: Object.freeze([]),
   };
 
   /** Whether the browser is still editing an IME candidate. */
@@ -141,9 +143,9 @@ export class InlineChangeEditor {
       this.attach();
       const markerStyleControls = adoptMarkerStyles(this.editor, this.config, this.lifetime.signal);
       this.reflectShowChanges = markerStyleControls.reflectShowChanges;
-      this.reflectDifferentialColors = markerStyleControls.reflectDifferentialColors;
       this.reflectShowChanges(isShowChangesEnabled(this.config));
       this.reflectBlockMarkers(isShowBlockMarkersEnabled(this.config));
+      this.reflectDifferentialColors(isDifferentialColorsEnabled(this.config));
       this.recorder = recorder = new EditRecorder(this.editor);
       this.addEventListeners();
     } catch (error) {
@@ -169,24 +171,32 @@ export class InlineChangeEditor {
       tags: { ...this.config.markers.tags, ...config.markers?.tags },
       classes: { ...this.config.markers.classes, ...config.markers?.classes },
     };
-    this.config.styles = {
-      ...config.styles,
-      ...config.markerStyles,
-    };
+    if (config.stylesheets) {
+      this.config.stylesheets = Object.freeze([...config.stylesheets]);
+    }
   }
 
-  /** Adds descriptions to markers loaded with the content, initially or after a replacement. */
+  /**
+   * Adds descriptions and style attributes to markers loaded with the content, initially or after a
+   * replacement.
+   */
   private describeExistingMarkers() {
     const context = this.markerContext();
-    const selector = (["ins", "del"] as const)
-      .map((changeType) => getMarkerSelector(this.config.markers, changeType))
-      .join(", ");
-    const descriptions = [...this.editor.querySelectorAll<HTMLElement>(selector)].map(
-      (marker) => [marker, getMarkerDescription(context, marker)] as const,
+    const markers = (["ins", "del"] as const).flatMap((changeType) =>
+      [
+        ...this.editor.querySelectorAll<HTMLElement>(
+          getMarkerSelector(this.config.markers, changeType),
+        ),
+      ].map((marker) => ({
+        marker,
+        changeType,
+        description: getMarkerDescription(context, marker),
+      })),
     );
-    descriptions.forEach(([marker, description]) => {
+    markers.forEach(({ marker, changeType, description }) => {
       marker.title = description;
       marker.setAttribute("aria-label", description);
+      applyMarkerStyleAttributes(marker, changeType);
     });
   }
 
@@ -685,7 +695,8 @@ export class InlineChangeEditor {
   }
 
   /**
-   * Enables or disables the default per-author marker color palette.
+   * Switches between a different palette color for each author and the shared colors. Does nothing
+   * once the instance is destroyed.
    *
    * @param enabled - Whether markers use different default colors for each author.
    */
@@ -694,7 +705,7 @@ export class InlineChangeEditor {
       return;
     }
     this.updateOption("display", "differentialColors", enabled, () =>
-      this.reflectDifferentialColors(),
+      this.recorder.ignore(() => this.reflectDifferentialColors(enabled)),
     );
   }
 
@@ -760,9 +771,14 @@ export class InlineChangeEditor {
     return isAllowEditingOtherUsersChangesEnabled(this.config);
   }
 
-  /** Reflects block-marker visibility in a host attribute used by the adopted stylesheet. */
+  /** Reflects block-marker visibility in a host attribute used by the adopted stylesheets. */
   private reflectBlockMarkers(shouldShow: boolean) {
     this.editor.toggleAttribute(SHOW_BLOCK_MARKERS_ATTRIBUTE, shouldShow);
+  }
+
+  /** Reflects the color mode in a host attribute used by the adopted stylesheets. */
+  private reflectDifferentialColors(enabled: boolean) {
+    this.editor.toggleAttribute(SHARED_COLORS_ATTRIBUTE, !enabled);
   }
 
   /**
@@ -881,11 +897,13 @@ export class InlineChangeEditor {
    * Returns a copy of a resolved option group.
    *
    * @param option - Option group to read.
-   * @returns A detached copy with defaults applied, or the retained description callback.
+   * @returns A detached copy with defaults applied, the retained description callback, or the
+   *   frozen stylesheet list.
    */
   public getOption<K extends keyof ResolvedEditorConfig>(option: K): ResolvedEditorConfig[K] {
     const value = this.config[option];
-    return typeof value === "function" ? value : structuredClone(value);
+    // The stylesheet list is frozen instead, as its sheets can't be cloned.
+    return typeof value === "function" || Object.isFrozen(value) ? value : structuredClone(value);
   }
 
   /**

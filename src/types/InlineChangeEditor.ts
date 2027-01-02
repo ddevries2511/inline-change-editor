@@ -41,22 +41,11 @@ export interface MarkerOptions {
   classes?: Partial<MarkerConfig["classes"]>;
 }
 
-/** CSS properties applied to one marker type for an author. */
-export interface MarkerStyle {
-  /** CSS background color for the marker. */
-  backgroundColor?: string;
-  /** CSS filter applied to media inside the marker. */
-  mediaFilter?: string;
-}
-
-/** Marker styles for a single author. */
-export interface UserMarkerStyles {
-  ins?: MarkerStyle | string;
-  del?: MarkerStyle | string;
-}
-
-/** Author ID to marker-style mappings. */
-export type EditorUserStyles = Record<string, UserMarkerStyles>;
+/**
+ * A stylesheet for the editor to adopt: CSS text, which is parsed in the editor's window, or a
+ * constructed `CSSStyleSheet` created by that window.
+ */
+export type EditorStylesheet = CSSStyleSheet | string;
 
 /** Configuration for the `InlineChangeEditor`. Omitted values keep their defaults. */
 export interface InlineChangeEditorConfig {
@@ -71,7 +60,10 @@ export interface InlineChangeEditorConfig {
     showChanges?: boolean;
     /** Whether empty block-boundary deletions start with a visible block mark. */
     showBlockMarkers?: boolean;
-    /** Whether authors receive different default marker colors instead of shared green/red colors. */
+    /**
+     * Whether authors receive different palette colors instead of the shared colors. Adopted
+     * stylesheets read it from the `data-ice-shared-colors` host attribute.
+     */
     differentialColors?: boolean;
   };
   /** Resolution and edit permissions for tracked changes. */
@@ -87,10 +79,12 @@ export interface InlineChangeEditorConfig {
   formatMarkerDescription?: MarkerDescriptionFormatter;
   /** Markup used for insertions and deletions. */
   markers?: MarkerOptions;
-  /** Author-specific insertion and deletion styles. */
-  styles?: EditorUserStyles;
-  /** Backward-compatible descriptive alias for `styles`. */
-  markerStyles?: EditorUserStyles;
+  /**
+   * Additional stylesheets, adopted in order after the default stylesheet into the host's shadow
+   * root or document until the editor is destroyed. Their rules override the default ones of equal
+   * specificity.
+   */
+  stylesheets?: readonly EditorStylesheet[];
 }
 
 /** The editor configuration with all defaults applied, as returned by `getOption`. */
@@ -110,7 +104,7 @@ export interface ResolvedEditorConfig {
   user: EditorUser;
   formatMarkerDescription: MarkerDescriptionFormatter;
   markers: MarkerConfig;
-  styles: EditorUserStyles;
+  stylesheets: readonly EditorStylesheet[];
 }
 
 /** Option groups that setters can change after the editor is created. */

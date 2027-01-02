@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { EditorUser, InlineChangeEditorConfig } from "~/types/InlineChangeEditor";
 
 export const PARAGRAPH_TEXT = "paragraph";
@@ -9,6 +10,12 @@ export const MOCK_USER = {
 } satisfies EditorUser;
 
 export const SECOND_USER = { id: "user2", name: "Second user" } satisfies EditorUser;
+
+/** CSS text of the default stylesheet, which is also shipped as `style.css`. */
+export const MARKER_STYLESHEET = readFileSync(
+  new URL("../../../src/changes/markerStyles.css", import.meta.url),
+  "utf8",
+);
 
 export const DEFAULT_ICE_CONFIG = {
   tracking: { enabled: true },

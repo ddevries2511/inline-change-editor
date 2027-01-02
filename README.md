@@ -20,6 +20,7 @@ Try the [live demo](https://ddevries2511.github.io/inline-change-editor/).
 - Copy text without deleted content.
 - Support open and closed shadow roots when the browser exposes composed selection ranges.
 - Customize marker tags, CSS classes and accessible descriptions.
+- Default green and red highlights, with your own stylesheets applied on top.
 
 ## Installation
 
@@ -51,12 +52,14 @@ pnpm i
 pnpm build
 ```
 
-Then import the library and its stylesheet:
+Then import the library. Each editor adopts the default marker styles itself:
 
 ```ts
 import { InlineChangeEditor } from "inline-change-editor";
-import "inline-change-editor/style.css";
 ```
+
+Import `inline-change-editor/style.css` only to render saved markup outside an editor (see
+[Styling](#styling)).
 
 ## Quick start
 
@@ -115,21 +118,22 @@ deletion marker at the boundary so rejection can restore the removed block.
 ## Configuration
 
 The constructor merges nested configuration over defaults. Nested objects are copied; the
-`formatMarkerDescription` callback is retained by reference.
+`formatMarkerDescription` callback is retained by reference. The `stylesheets` list is copied and
+frozen, and the `CSSStyleSheet` objects in it are retained by reference.
 
-| Option                                  | Type                               | Default                                    | Description                                                                                                    |
-| --------------------------------------- | ---------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `tracking.enabled`                      | `boolean`                          | `true`                                     | Whether tracking starts enabled. The host remains editable.                                                    |
-| `display.showChanges`                   | `boolean`                          | `true`                                     | Whether markers start visible.                                                                                 |
-| `display.showBlockMarkers`              | `boolean`                          | `true`                                     | Whether empty block-boundary deletions show a pilcrow.                                                         |
-| `display.differentialColors`            | `boolean`                          | `true`                                     | Use a distinct default palette for each author; `false` uses shared green/red colors.                          |
-| `changes.cleanupEmptyShells`            | `boolean`                          | `true`                                     | Remove empty structural wrappers when resolving changes.                                                       |
-| `changes.allowEditingOtherUsersChanges` | `boolean`                          | `true`                                     | Allow edits that touch another user's insertion.                                                               |
-| `user`                                  | `{ id, name }`                     | `{ id: "user1", name: "User 1" }`          | Author of subsequent changes.                                                                                  |
-| `formatMarkerDescription`               | `MarkerDescriptionFormatter`       | English default                            | Creates marker `title` and `aria-label` text.                                                                  |
-| `markers.tags`                          | `{ ins?, del? }`                   | `{ ins: "ins", del: "del" }`               | Insertion and deletion tag names.                                                                              |
-| `markers.classes`                       | `{ ins?, del? }`                   | `{ ins: "ice-insert", del: "ice-delete" }` | Space-separated marker classes.                                                                                |
-| `styles`                                | `Record<string, UserMarkerStyles>` | `{}`                                       | Author-specific insertion and deletion colors and media filters; these overrides apply in either palette mode. |
+| Option                                  | Type                          | Default                                    | Description                                                                           |
+| --------------------------------------- | ----------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `tracking.enabled`                      | `boolean`                     | `true`                                     | Whether tracking starts enabled. The host remains editable.                           |
+| `display.showChanges`                   | `boolean`                     | `true`                                     | Whether markers start visible.                                                        |
+| `display.showBlockMarkers`              | `boolean`                     | `true`                                     | Whether empty block-boundary deletions show a pilcrow.                                |
+| `display.differentialColors`            | `boolean`                     | `true`                                     | Use a distinct default palette for each author; `false` uses shared green/red colors. |
+| `changes.cleanupEmptyShells`            | `boolean`                     | `true`                                     | Remove empty structural wrappers when resolving changes.                              |
+| `changes.allowEditingOtherUsersChanges` | `boolean`                     | `true`                                     | Allow edits that touch another user's insertion.                                      |
+| `user`                                  | `{ id, name }`                | `{ id: "user1", name: "User 1" }`          | Author of subsequent changes.                                                         |
+| `formatMarkerDescription`               | `MarkerDescriptionFormatter`  | English default                            | Creates marker `title` and `aria-label` text.                                         |
+| `markers.tags`                          | `{ ins?, del? }`              | `{ ins: "ins", del: "del" }`               | Insertion and deletion tag names.                                                     |
+| `markers.classes`                       | `{ ins?, del? }`              | `{ ins: "ice-insert", del: "ice-delete" }` | Space-separated marker classes.                                                       |
+| `stylesheets`                           | `(CSSStyleSheet \| string)[]` | `[]`                                       | Stylesheets adopted after the default one, in order. See [Styling](#styling).         |
 
 ```ts
 const editor = new InlineChangeEditor("#editor", {
@@ -144,17 +148,12 @@ const editor = new InlineChangeEditor("#editor", {
     tags: { ins: "ins", del: "del" },
     classes: { ins: "ice-insert", del: "ice-delete" },
   },
-  styles: {
-    ada: {
-      ins: { backgroundColor: "rgba(128, 90, 213, 0.25)" },
-      del: { backgroundColor: "rgba(220, 38, 38, 0.25)" },
-    },
-  },
+  stylesheets: [],
 });
 ```
 
 Set `display.differentialColors: false` to use the shared green insertion and red deletion colors.
-Explicit entries in `styles` still override the default colors.
+The editor then adds `data-ice-shared-colors` to the host, which the default stylesheet reads.
 
 Custom marker tag names are validated at construction. The markers must be distinguishable:
 they cannot use the same tag unless their class lists differ.
@@ -204,7 +203,7 @@ trusted.
 | `setContentReplaced()` / `notifyContentReplaced()`                    | Clear history and describe markers after caller-owned whole-document replacement. |
 | `undo()` / `redo()`                                                   | Apply one shared history step.                                                    |
 | `canUndo()` / `canRedo()`                                             | Check whether a history step is available.                                        |
-| `getOption(name)`                                                     | Return a copy of one resolved option group or the description callback.           |
+| `getOption(name)`                                                     | Return a copy of one option group, the callback or the frozen stylesheets.        |
 | `destroy()`                                                           | Detach listeners and styles; keep the tracked content in place.                   |
 
 ## Commands
@@ -280,8 +279,9 @@ editor.setShowBlockMarkers(true);
 ```
 
 When hidden, deletions disappear and insertions lose their highlights. Editing, undo and redo
-continue normally. `style.css` adds hiding rules for the default marker classes. Custom marker
-styles need matching rules under `[data-ice-hide-changes]`.
+continue normally. The editor hides the deletions of its configured markers itself, and the default
+stylesheet removes the highlights of every marker. Stylesheets that highlight markers with more
+specific selectors need matching rules under `[data-ice-hide-changes]`.
 
 Inspect and resolve changes by stable ID:
 
@@ -308,9 +308,52 @@ live DOM or history and remain available after `destroy()`.
 
 ## Styling
 
-Default insertions use a green highlight and deletions use a red highlight. Media inside markers
-receives a corresponding filter. The library installs styles with zero specificity so application
-CSS can override them.
+Each editor adopts its styles into the host's shadow root, or its document otherwise, and removes
+them on `destroy()`:
+
+1. The default stylesheet, always. It highlights insertions in green and deletions in red, filters
+   media inside them, gives each author a palette color and removes the highlights while changes
+   are hidden. It goes before the sheets the page adopted itself.
+2. Built-in rules for the configured markers keep typed spaces visible (`white-space: pre-wrap`)
+   and hide deletions while changes are hidden.
+3. The `stylesheets` option, in order. These sheets come after the default one, so they override
+   it.
+
+The default stylesheet selects markers by the `data-ice-change-type` attribute that the editor
+gives every marker, so custom `markers` are styled as well. Saved `ins.ice-insert` and
+`del.ice-delete` markers without the attribute still match.
+
+Each entry of `stylesheets` is a `CSSStyleSheet` or CSS text. Text is parsed into a new sheet in the editor's
+window. A `CSSStyleSheet` is adopted as is, so several editors can share one sheet and
+`replaceSync()` restyles all of them. The browser only adopts sheets constructed in the editor's
+window. Stylesheets are trusted CSS: don't build them from user input.
+
+```ts
+import { InlineChangeEditor } from "inline-change-editor";
+
+const authors = new CSSStyleSheet();
+authors.replaceSync(`
+  [data-ice-change-type="ins"][data-user-id="ada"] { background-color: rgba(128, 90, 213, 0.25); }
+  [data-ice-change-type="del"][data-user-id="ada"] { background-color: rgba(220, 38, 38, 0.25); }
+`);
+
+new InlineChangeEditor("#editor", { stylesheets: [authors] });
+```
+
+Stylesheets read the editor's state from these attributes. The editor keeps the marker attributes
+up to date for markers it creates or loads with `setContentReplaced()`, and for markers the page
+adds or edits while the editor is active.
+
+| Attribute                     | Element | Present when                                                               |
+| ----------------------------- | ------- | -------------------------------------------------------------------------- |
+| `data-ice-hide-changes`       | Host    | Changes are hidden.                                                        |
+| `data-ice-show-block-markers` | Host    | Empty block-boundary deletions show a pilcrow.                             |
+| `data-ice-shared-colors`      | Host    | `display.differentialColors` is `false`.                                   |
+| `data-ice-change-type`        | Marker  | Always; `ins` for insertions and `del` for deletions.                      |
+| `data-ice-user-style`         | Marker  | The marker has a `data-user-id`; its value is a palette index, `0` to `9`. |
+
+All library rules have zero specificity, so application CSS with any type, class or attribute
+selector overrides them:
 
 ```css
 .ice-insert {
@@ -331,8 +374,8 @@ CSS can override them.
 }
 ```
 
-Insertion markers use `white-space: pre-wrap` for typed spaces. Import the standalone stylesheet
-outside an editor or place it inside the shadow root.
+`inline-change-editor/style.css` contains the default stylesheet. Editors don't need it; import it
+to render saved markup outside an editor, or place it inside the shadow root that holds the markup.
 
 ## Security and Trusted Types
 

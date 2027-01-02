@@ -1,14 +1,20 @@
 import { test } from "@fixtures/editor";
-import { markerSelector, TRANSPARENT_BACKGROUND } from "@helpers/changes";
+import {
+  DELETION_BACKGROUND,
+  INSERTION_BACKGROUND,
+  markerSelector,
+  TRANSPARENT_BACKGROUND,
+} from "@helpers/changes";
 import { pressRepeatedly } from "@helpers/keyboard";
 import { commitComposition, setInitialText, startComposition } from "@helpers/nativeInput";
 import { placeCaret, selectNode } from "@helpers/selection";
 import { CUSTOM_ICE_CONFIG } from "@mocks";
 import { expect } from "@playwright/test";
 import {
+  CHANGE_TYPE_ATTRIBUTE,
   getDefaultUserStyleIndex,
   HIDE_CHANGES_ATTRIBUTE,
-  INSERTION_BACKGROUND,
+  USER_STYLE_ATTRIBUTE,
 } from "@/changes/markerStyles";
 
 const INSERTION = markerSelector("ins", CUSTOM_ICE_CONFIG.markers);
@@ -310,6 +316,49 @@ test.describe("change visibility", () => {
       await tracker.evaluate((editor) => editor.destroy());
       await expect(host).not.toHaveAttribute(HIDE_CHANGES_ATTRIBUTE);
       await tracker.dispose();
+    });
+
+    test("it styles custom markers that are loaded, added or edited while the changes are shown", async ({
+      page,
+    }) => {
+      const loaded = await page.evaluate(
+        async ([config, changeType]) => {
+          const source = "/src/InlineChangeEditor.ts";
+          const { InlineChangeEditor }: typeof import("@/InlineChangeEditor") = await import(
+            source
+          );
+          const host = document.createElement("div");
+          host.id = "replaced-content-editor";
+          document.body.append(host);
+          const editor = new InlineChangeEditor(host, config);
+          host.innerHTML =
+            '<span class="custom-insert" data-change-id="1" data-user-id="user2">loaded</span>';
+          editor.setContentReplaced();
+          const marker = host.querySelector("span");
+          return [marker?.getAttribute(changeType), marker?.dataset.iceUserStyle];
+        },
+        [CUSTOM_ICE_CONFIG, CHANGE_TYPE_ATTRIBUTE] as const,
+      );
+      expect(loaded).toEqual(["ins", String(getDefaultUserStyleIndex("user2"))]);
+
+      const host = page.locator("#replaced-content-editor");
+      const insertion = host.locator(INSERTION);
+      const deletion = host.locator(DELETION);
+      await host.evaluate((element) => {
+        const marker = document.createElement("span");
+        marker.className = "custom-delete";
+        marker.dataset.changeId = "2";
+        marker.dataset.userId = "user1";
+        marker.textContent = "added";
+        element.append(marker);
+        element.querySelector("span")?.setAttribute("data-user-id", "user1");
+      });
+      const userStyle = String(getDefaultUserStyleIndex("user1"));
+      await expect(deletion).toHaveAttribute(CHANGE_TYPE_ATTRIBUTE, "del");
+      await expect(deletion).toHaveAttribute(USER_STYLE_ATTRIBUTE, userStyle);
+      await expect(deletion).toHaveCSS("background-color", DELETION_BACKGROUND);
+      await expect(insertion).toHaveAttribute(USER_STYLE_ATTRIBUTE, userStyle);
+      await expect(insertion).toHaveCSS("background-color", INSERTION_BACKGROUND);
     });
   });
 });

@@ -1,15 +1,17 @@
 import { test } from "@fixtures/editor";
-import { getChangeId, markerSelector, TRANSPARENT_BACKGROUND } from "@helpers/changes";
-import { placeCaret } from "@helpers/selection";
-import { CUSTOM_ICE_CONFIG, MOCK_USER, SECOND_USER } from "@mocks";
-import { expect } from "@playwright/test";
 import {
-  createDefaultMarkerStyles,
   DELETION_BACKGROUND,
   DELETION_FILTER,
+  getChangeId,
   INSERTION_BACKGROUND,
   INSERTION_FILTER,
-} from "@/changes/markerStyles";
+  markerSelector,
+  TRANSPARENT_BACKGROUND,
+} from "@helpers/changes";
+import { placeCaret } from "@helpers/selection";
+import { CUSTOM_ICE_CONFIG, MARKER_STYLESHEET, MOCK_USER, SECOND_USER } from "@mocks";
+import { expect } from "@playwright/test";
+import { CHANGE_TYPE_ATTRIBUTE, SHARED_COLORS_ATTRIBUTE } from "@/changes/markerStyles";
 
 const CUSTOM_INSERTION_BACKGROUND = "rgb(1, 2, 3)";
 const CUSTOM_DELETION_BACKGROUND = "rgb(4, 5, 6)";
@@ -383,7 +385,7 @@ test.describe("editor options", () => {
     test("it differentiates authors by default and can use shared insertion and deletion colors", async ({
       page,
     }) => {
-      const result = await page.evaluate(async () => {
+      const result = await page.evaluate(async (sharedColors) => {
         const source = "/src/InlineChangeEditor.ts";
         const { InlineChangeEditor } = await import(source);
         const content =
@@ -400,7 +402,8 @@ test.describe("editor options", () => {
           (marker) => getComputedStyle(marker).backgroundColor,
         );
         enabledEditor.setDifferentialColors(false);
-        const sharedColors = [...enabledHost.querySelectorAll("ins, del")].map(
+        const sharedColorsMarked = enabledHost.hasAttribute(sharedColors);
+        const sharedColorValues = [...enabledHost.querySelectorAll("ins, del")].map(
           (marker) => getComputedStyle(marker).backgroundColor,
         );
         enabledEditor.setDifferentialColors(true);
@@ -424,21 +427,31 @@ test.describe("editor options", () => {
         disabledHost.id = "differential-colors-disabled";
         disabledHost.innerHTML = content;
         document.body.append(disabledHost);
-        new InlineChangeEditor(disabledHost, {
+        const disabledEditor = new InlineChangeEditor(disabledHost, {
           tracking: { enabled: false },
           display: { differentialColors: false },
         });
         const disabledColors = [...disabledHost.querySelectorAll("ins, del")].map(
           (marker) => getComputedStyle(marker).backgroundColor,
         );
-        return { enabledColors, sharedColors, disabledColors, generatedColor, generatedStyleIndex };
-      });
+        disabledEditor.destroy();
+        return {
+          enabledColors,
+          sharedColorsMarked,
+          sharedColors: sharedColorValues,
+          disabledColors,
+          disabledRestored: !disabledHost.hasAttribute(sharedColors),
+          generatedColor,
+          generatedStyleIndex,
+        };
+      }, SHARED_COLORS_ATTRIBUTE);
 
       expect(result.enabledColors[0]).toBe(INSERTION_BACKGROUND);
       expect(result.enabledColors[1]).toBe(DELETION_BACKGROUND);
       expect(result.enabledColors[2]).not.toBe(result.enabledColors[0]);
       expect(result.enabledColors[3]).not.toBe(result.enabledColors[1]);
       expect(result.enabledColors[2]).not.toBe(result.enabledColors[3]);
+      expect(result.sharedColorsMarked).toBe(true);
       expect(result.sharedColors).toEqual([
         INSERTION_BACKGROUND,
         DELETION_BACKGROUND,
@@ -453,107 +466,178 @@ test.describe("editor options", () => {
         INSERTION_BACKGROUND,
         DELETION_BACKGROUND,
       ]);
+      expect(result.disabledRestored).toBe(true);
     });
 
-    test("it highlights default and custom markers and allows earlier CSS to override them", async ({
+    test("it highlights custom markers by default, which page CSS overrides", async ({
       page,
       customEditor,
     }) => {
-      await page.evaluate(
-        async ({ insertionBackground, deletionBackground }) => {
-          const style = document.createElement("style");
-          style.textContent = `
-        #styled-editor .added { background-color: ${insertionBackground}; }
-        #styled-editor .removed { background-color: ${deletionBackground}; }
-      `;
-          document.head.append(style);
-          const host = document.createElement("div");
-          host.id = "styled-editor";
-          host.innerHTML =
-            '<span class="added" data-change-id="1">added</span><span class="removed" data-change-id="2">removed</span>';
-          document.body.append(host);
-          const source = "/src/InlineChangeEditor.ts";
-          const { InlineChangeEditor }: typeof import("@/InlineChangeEditor") = await import(
-            source
-          );
-          new InlineChangeEditor(host, {
-            tracking: { enabled: false },
-            markers: {
-              tags: { ins: "span", del: "span" },
-              classes: { ins: "added", del: "removed" },
-            },
-          });
-        },
-        {
-          insertionBackground: CUSTOM_INSERTION_BACKGROUND,
-          deletionBackground: CUSTOM_DELETION_BACKGROUND,
-        },
-      );
-
       const { host } = customEditor;
+      const insertion = host.locator(markerSelector("ins", CUSTOM_ICE_CONFIG.markers));
+      const deletion = host.locator(markerSelector("del", CUSTOM_ICE_CONFIG.markers));
       await placeCaret(host, "end");
       await host.pressSequentially("ab");
       await placeCaret(host, "start");
       await host.press("Delete");
-      await expect(host.locator(markerSelector("ins", CUSTOM_ICE_CONFIG.markers))).toHaveCSS(
-        "background-color",
-        INSERTION_BACKGROUND,
-      );
-      await expect(host.locator(markerSelector("del", CUSTOM_ICE_CONFIG.markers))).toHaveCSS(
-        "background-color",
-        DELETION_BACKGROUND,
-      );
-      await expect(page.locator("#styled-editor .added")).toHaveCSS(
-        "background-color",
-        CUSTOM_INSERTION_BACKGROUND,
-      );
-      await expect(page.locator("#styled-editor .removed")).toHaveCSS(
-        "background-color",
-        CUSTOM_DELETION_BACKGROUND,
-      );
+      await expect(insertion).toHaveAttribute(CHANGE_TYPE_ATTRIBUTE, "ins");
+      await expect(deletion).toHaveAttribute(CHANGE_TYPE_ATTRIBUTE, "del");
+      await expect(insertion).toHaveCSS("background-color", INSERTION_BACKGROUND);
+      await expect(deletion).toHaveCSS("background-color", DELETION_BACKGROUND);
+
+      // Adopted sheets come after the page's sheets, but their rules have zero specificity.
+      await page.addStyleTag({
+        content: `
+        .custom-insert { background-color: ${CUSTOM_INSERTION_BACKGROUND}; }
+        .custom-delete { background-color: ${CUSTOM_DELETION_BACKGROUND}; }
+      `,
+      });
+      await expect(insertion).toHaveCSS("background-color", CUSTOM_INSERTION_BACKGROUND);
+      await expect(deletion).toHaveCSS("background-color", CUSTOM_DELETION_BACKGROUND);
     });
 
-    test("it applies configurable styles to each author and exposes a resolved copy", async ({
+    test("it adopts configured stylesheets after the default one and removes only its adoptions", async ({
       page,
     }) => {
       const result = await page.evaluate(async () => {
         const source = "/src/InlineChangeEditor.ts";
-        const { InlineChangeEditor } = await import(source);
-        const host = document.createElement("div");
-        host.id = "author-styled-editor";
-        host.textContent = "start";
-        document.body.append(host);
-        const editor = new InlineChangeEditor(host, {
-          tracking: { enabled: false },
-          styles: {
-            ada: {
-              ins: { backgroundColor: "rgb(1, 2, 3)", mediaFilter: "grayscale(1)" },
-              del: { backgroundColor: "rgb(4, 5, 6)" },
-            },
-          },
-        });
-        host.innerHTML =
-          '<ins class="ice-insert" data-change-id="1" data-user-id="ada">added<img></ins>'
-          + '<del class="ice-delete" data-change-id="2" data-user-id="ada">removed</del>';
-        const insertion = host.querySelector("ins") as HTMLElement;
-        const deletion = host.querySelector("del") as HTMLElement;
+        const { InlineChangeEditor }: typeof import("@/InlineChangeEditor") = await import(source);
+        // A shadow root keeps the demo editor's sheets out.
+        const shadowHost = document.createElement("div");
+        const root = shadowHost.attachShadow({ mode: "open" });
+        const markup =
+          '<ins class="ice-insert" data-change-id="1" data-user-id="ada">added</ins>'
+          + '<ins class="ice-insert" data-change-id="2">plain</ins>'
+          + '<del class="ice-delete" data-change-id="3" data-user-id="ada">removed</del>';
+        root.innerHTML = `<div id="first">${markup}</div><div id="second">${markup}</div>`;
+        document.body.append(shadowHost);
+        const [first, second] = root.querySelectorAll("div");
+        if (!first || !second) {
+          throw new Error("Expected two hosts");
+        }
+        const authors = new CSSStyleSheet();
+        authors.replaceSync('ins[data-user-id="ada"] { background-color: rgb(1, 2, 3); }');
+        root.adoptedStyleSheets = [authors];
+        // A zero-specificity rule only wins over the default stylesheet by coming after it.
+        const deletionRule = ":where(del) { background-color: rgb(4, 5, 6); }";
+        const stylesheets = [authors, deletionRule];
+        const firstEditor = new InlineChangeEditor(first, { stylesheets });
+        const secondEditor = new InlineChangeEditor(second, { stylesheets: [authors] });
+        stylesheets.length = 0;
+
+        const style = (selector: string) => {
+          const marker = first.querySelector(selector);
+          if (!marker) {
+            throw new Error(`Expected ${selector}`);
+          }
+          return getComputedStyle(marker);
+        };
+        const resolved = firstEditor.getOption("stylesheets");
+        const styled = {
+          author: style("ins[data-user-id]").backgroundColor,
+          plain: style("ins:not([data-user-id])").backgroundColor,
+          whiteSpace: style("ins").whiteSpace,
+          deletion: style("del").backgroundColor,
+        };
+        firstEditor.setShowChanges(false);
+        const hiddenDisplay = style("del").display;
+        const adoptedCount = root.adoptedStyleSheets.length;
+        firstEditor.destroy();
+        const afterFirst = root.adoptedStyleSheets.filter((sheet) => sheet === authors).length;
+        // The second editor's configured sheet stays after its built-in one.
+        const orderKeptAfterFirst = root.adoptedStyleSheets.at(-1) === authors;
+        const deletionStyledAfterFirst = style("del").backgroundColor === "rgb(4, 5, 6)";
+        secondEditor.destroy();
         return {
-          insertionBackground: getComputedStyle(insertion).backgroundColor,
-          deletionBackground: getComputedStyle(deletion).backgroundColor,
-          mediaFilter: getComputedStyle(insertion.querySelector("img")!).filter,
-          resolvedStyles: editor.getOption("styles"),
+          styled,
+          hiddenDisplay,
+          resolvedFrozen: Object.isFrozen(resolved),
+          resolvedSheet: resolved[0] === authors,
+          resolvedText: resolved[1],
+          adoptedCount,
+          afterFirst,
+          orderKeptAfterFirst,
+          deletionStyledAfterFirst,
+          remaining: root.adoptedStyleSheets.length === 1 && root.adoptedStyleSheets[0] === authors,
         };
       });
-      expect(result.insertionBackground).toBe("rgb(1, 2, 3)");
-      expect(result.deletionBackground).toBe("rgb(4, 5, 6)");
-      expect(result.mediaFilter).toBe("grayscale(1)");
-      expect(result.resolvedStyles.ada?.ins).toEqual({
-        backgroundColor: "rgb(1, 2, 3)",
-        mediaFilter: "grayscale(1)",
+
+      expect(result).toEqual({
+        styled: {
+          author: "rgb(1, 2, 3)",
+          plain: INSERTION_BACKGROUND,
+          whiteSpace: "pre-wrap",
+          deletion: "rgb(4, 5, 6)",
+        },
+        hiddenDisplay: "none",
+        resolvedFrozen: true,
+        resolvedSheet: true,
+        resolvedText: ":where(del) { background-color: rgb(4, 5, 6); }",
+        // A default sheet per editor, the page's sheet, then each editor's own sheets.
+        adoptedCount: 8,
+        afterFirst: 2,
+        orderKeptAfterFirst: true,
+        deletionStyledAfterFirst: false,
+        remaining: true,
       });
     });
 
-    test("the standalone stylesheet highlights saved default markers only", async ({ page }) => {
+    test("it parses stylesheet text in the host's window and leaves no sheets when one is rejected", async ({
+      page,
+    }) => {
+      const result = await page.evaluate(async () => {
+        const source = "/src/InlineChangeEditor.ts";
+        const { InlineChangeEditor }: typeof import("@/InlineChangeEditor") = await import(source);
+        const frame = document.createElement("iframe");
+        document.body.append(frame);
+        const frameDocument = frame.contentDocument;
+        const frameWindow = frameDocument?.defaultView;
+        if (!frameDocument || !frameWindow) {
+          throw new Error("Expected a same-origin frame");
+        }
+        const pageSheet = new frameWindow.CSSStyleSheet();
+        frameDocument.adoptedStyleSheets = [pageSheet];
+        const host = frameDocument.createElement("div");
+        host.innerHTML = '<ins class="ice-insert" data-change-id="1">added</ins>';
+        frameDocument.body.append(host);
+
+        const editor = new InlineChangeEditor(host, {
+          stylesheets: ["ins { color: rgb(9, 8, 7); }"],
+        });
+        const marker = host.querySelector("ins");
+        const color = marker && frameWindow.getComputedStyle(marker).color;
+        editor.destroy();
+
+        let error = "";
+        try {
+          // The sheet belongs to the outer window, so the frame's document rejects it.
+          new InlineChangeEditor(host, {
+            display: { differentialColors: false },
+            stylesheets: [new CSSStyleSheet()],
+          });
+        } catch (caught) {
+          // The frame's document throws an exception of the frame's realm.
+          error = caught instanceof frameWindow.DOMException ? caught.name : String(caught);
+        }
+        return {
+          color,
+          error,
+          adopted:
+            frameDocument.adoptedStyleSheets.length === 1
+            && frameDocument.adoptedStyleSheets[0] === pageSheet,
+          attributes: host.getAttributeNames(),
+        };
+      });
+
+      expect(result).toEqual({
+        color: "rgb(9, 8, 7)",
+        error: "NotAllowedError",
+        adopted: true,
+        attributes: [],
+      });
+    });
+
+    test("the standalone stylesheet highlights saved markers only", async ({ page }) => {
       await page.evaluate((styles) => {
         const host = document.createElement("div");
         host.id = "saved-markers";
@@ -565,15 +649,17 @@ test.describe("editor options", () => {
         content.innerHTML = `
         <ins class="ice-insert" data-change-id="1">added<img><video></video><audio></audio></ins>
         <del class="ice-delete" data-change-id="2">removed<img><video></video><audio></audio></del>
+        <span class="custom-insert" data-change-id="3" data-ice-change-type="ins">custom</span>
         <ins class="ice-insert">ordinary</ins>
       `;
         root.append(content);
         document.body.append(host);
-      }, createDefaultMarkerStyles());
+      }, MARKER_STYLESHEET);
 
       const host = page.locator("#saved-markers");
       const insertions = host.locator("ins[data-change-id]");
       const deletions = host.locator("del[data-change-id]");
+      const customInsertion = host.locator("span[data-change-id]");
       const ordinaryInsertion = host.locator("ins:not([data-change-id])");
 
       await expect(insertions).toHaveCSS("background-color", INSERTION_BACKGROUND);
@@ -583,6 +669,7 @@ test.describe("editor options", () => {
         await expect(insertions.locator(media)).toHaveCSS("filter", INSERTION_FILTER);
         await expect(deletions.locator(media)).toHaveCSS("filter", DELETION_FILTER);
       }
+      await expect(customInsertion).toHaveCSS("background-color", INSERTION_BACKGROUND);
       await expect(ordinaryInsertion).toHaveCSS("background-color", TRANSPARENT_BACKGROUND);
     });
 

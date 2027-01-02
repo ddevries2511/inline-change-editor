@@ -1,0 +1,180 @@
+/*
+ * Default appearance of change markers. Every editor adopts this stylesheet before the sheets of its
+ * `stylesheets` option, and `style.css` ships it to render saved markup outside an editor. Every
+ * selector has zero specificity, so application CSS overrides it.
+ *
+ * Markers are selected by the `data-ice-change-type` attribute that the editor gives every marker,
+ * whatever its configured tag and class. `ins.ice-insert` and `del.ice-delete` also match, so default
+ * markers saved without that attribute still render.
+ *
+ * Editor state is read from attributes on an ancestor, normally the editing host:
+ * - `data-ice-hide-changes` reads the text as if the changes were accepted;
+ * - `data-ice-show-block-markers` shows a pilcrow for empty block-boundary deletions;
+ * - `data-ice-shared-colors` gives every author the shared colors instead of a palette color.
+ */
+
+/* The whitespace and hiding rules repeat the editor's built-in ones for saved markup. */
+:where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(46, 160, 67, 0.2);
+  white-space: pre-wrap;
+}
+
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id]),
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(248, 81, 73, 0.2);
+}
+
+:where([data-ice-show-block-markers])
+  :where(
+    :is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-block-tag]:empty
+  )::before {
+  content: "¶";
+}
+
+:where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id])
+  :where(img, video, audio) {
+  filter: sepia(1) saturate(1.5) hue-rotate(70deg);
+}
+
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id])
+  :where(img, video, audio) {
+  filter: sepia(1) saturate(1.5) hue-rotate(310deg);
+}
+
+/*
+ * Author palette, selected by the `data-ice-user-style` index the editor gives each marker. Its
+ * size must match `USER_PALETTE_SIZE`. Deletion rules follow every insertion rule, so an insertion
+ * inside a deletion takes the deletion's color.
+ */
+:where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id][data-ice-user-style="0"]) {
+  background-color: rgba(37, 99, 235, 0.16);
+}
+
+:where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id][data-ice-user-style="1"]) {
+  background-color: rgba(124, 58, 237, 0.16);
+}
+
+:where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id][data-ice-user-style="2"]) {
+  background-color: rgba(8, 145, 178, 0.16);
+}
+
+:where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id][data-ice-user-style="3"]) {
+  background-color: rgba(194, 65, 12, 0.16);
+}
+
+:where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id][data-ice-user-style="4"]) {
+  background-color: rgba(192, 38, 211, 0.16);
+}
+
+:where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id][data-ice-user-style="5"]) {
+  background-color: rgba(79, 70, 229, 0.16);
+}
+
+:where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id][data-ice-user-style="6"]) {
+  background-color: rgba(46, 160, 67, 0.2);
+}
+
+:where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id][data-ice-user-style="7"]) {
+  background-color: rgba(161, 98, 7, 0.16);
+}
+
+:where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id][data-ice-user-style="8"]) {
+  background-color: rgba(71, 85, 105, 0.16);
+}
+
+:where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id][data-ice-user-style="9"]) {
+  background-color: rgba(190, 24, 93, 0.16);
+}
+
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="0"]),
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="0"])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(37, 99, 235, 0.38);
+}
+
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="1"]),
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="1"])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(124, 58, 237, 0.38);
+}
+
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="2"]),
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="2"])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(8, 145, 178, 0.38);
+}
+
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="3"]),
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="3"])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(194, 65, 12, 0.38);
+}
+
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="4"]),
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="4"])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(192, 38, 211, 0.38);
+}
+
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="5"]),
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="5"])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(79, 70, 229, 0.38);
+}
+
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="6"]),
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="6"])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(248, 81, 73, 0.2);
+}
+
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="7"]),
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="7"])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(161, 98, 7, 0.38);
+}
+
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="8"]),
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="8"])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(71, 85, 105, 0.38);
+}
+
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="9"]),
+:where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id][data-ice-user-style="9"])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(190, 24, 93, 0.38);
+}
+
+/* Shared colors replace the palette. */
+:where([data-ice-shared-colors])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(46, 160, 67, 0.2);
+}
+
+:where([data-ice-shared-colors])
+  :where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id]),
+:where([data-ice-shared-colors])
+  :where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: rgba(248, 81, 73, 0.2);
+}
+
+/* Hidden changes: deletions disappear, and insertions keep only the spacing of their text. */
+:where([data-ice-hide-changes])
+  :where(:is(del.ice-delete, [data-ice-change-type="del"])[data-change-id]) {
+  display: none;
+}
+
+:where([data-ice-hide-changes])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id]) {
+  background-color: transparent;
+  text-decoration: none;
+}
+
+:where([data-ice-hide-changes])
+  :where(:is(ins.ice-insert, [data-ice-change-type="ins"])[data-change-id])
+  :where(img, video, audio) {
+  filter: none;
+}

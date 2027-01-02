@@ -1,8 +1,7 @@
 import { test } from "@fixtures/editor";
-import { markerSelector } from "@helpers/changes";
+import { DELETION_BACKGROUND, INSERTION_BACKGROUND, markerSelector } from "@helpers/changes";
 import { expect } from "@playwright/test";
 import type { Locator } from "@playwright/test";
-import { DELETION_BACKGROUND, INSERTION_BACKGROUND } from "@/changes/markerStyles";
 
 /**
  * Focuses the shadow editor and selects text offsets in a locator's first text node. Playwright's

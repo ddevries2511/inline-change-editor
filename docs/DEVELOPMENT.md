@@ -33,22 +33,24 @@ host and resolved configuration.
 2. Reject a host that already has an active instance.
 3. Merge default and caller configuration. Nested objects are copied.
 4. Validate custom marker tags and verify that insertion and deletion markers are distinct.
-5. Describe existing markers by adding `title` and `aria-label`.
+5. Describe existing markers by adding `title`, `aria-label` and the style attributes.
 6. Mark the host editable and register its original `contenteditable` for later restoration.
-7. Adopt marker styles in the host document or shadow root.
+7. Adopt the default stylesheet, the built-in marker rules and the configured stylesheets in the
+   host's shadow root or document.
 8. Reflect display options and create the shared edit recorder.
 9. Register keyboard, input, composition, drag, clipboard and command listeners.
 
 Every listener is associated with the instance's `AbortController`. `destroy()` aborts that
 controller, disconnects the mutation observer and clears history. The marker elements and
 their data remain in the DOM. Constructor setup is guarded so a failure releases any host claim,
-listeners, observer or adopted stylesheet and restores the host attributes.
+listeners, observer or adopted stylesheets and restores the host attributes.
 
 ## Configuration and options
 
 Resolved configuration contains `tracking`, `display`, `changes`, `user`,
-`formatMarkerDescription` and `markers`. Setters update one group and dispatch
-`ice-option-change` only when a value actually changes.
+`formatMarkerDescription`, `markers` and `stylesheets`. Setters update one group and dispatch
+`ice-option-change` only when a value actually changes. `getOption()` returns copies, except for
+the callback and the frozen `stylesheets` list: `structuredClone()` can't copy a `CSSStyleSheet`.
 
 Configuration changes do not rewrite existing marker content. `setUser()` changes future
 authorship. `setEnabled()` changes whether future edits are tracked. Existing markers keep their
@@ -258,8 +260,44 @@ Fully deleted containers are hidden with scoped CSS because removing them from t
 change the document. Their live text/media state determines whether a container remains visible.
 Partial deletions do not hide surrounding containers.
 
-Custom marker styles must account for the host attribute because library hiding styles have
-zero specificity.
+The built-in sheet hides deletions of the configured markers, and the default stylesheet removes
+the insertion highlights. Application overrides must account for the host attribute because
+library rules have zero specificity.
+
+## Marker styles
+
+`adoptMarkerStyles()` in `src/changes/styles.ts` adopts the default stylesheet before the sheets
+already adopted in the scope, and appends one built-in sheet followed by the `stylesheets` option.
+The default sheet therefore loses to every other adopted sheet at equal specificity, however many
+instances share the scope. The built-in sheet holds the behavior rules that every configured
+marker needs (`createBehaviorStyles()`): `white-space: pre-wrap` for insertions, hiding deletions,
+and the generated rule for fully deleted containers. Everything about appearance lives in the
+stylesheets.
+
+The default stylesheet is `src/changes/markerStyles.css`. `styles.ts` imports it with Vite's
+`?inline` suffix and parses it once per document into a shared sheet; the build plugin in
+`vite.config.ts` copies the file to `dist/style.css`. It repeats the behavior rules so that
+`style.css` also renders saved markup. `src/changes/markerStyles.ts` holds the attribute names and
+the palette index; it must not import CSS because Node imports it in tests.
+
+State reaches the stylesheets through attributes: `data-ice-hide-changes`,
+`data-ice-show-block-markers` and `data-ice-shared-colors` on the host, `data-ice-change-type` on
+every marker and `data-ice-user-style` on each marker with a `data-user-id`. The CSS selects
+markers by `data-ice-change-type` so it applies to any configured tag and class.
+`getDefaultUserStyleIndex()` maps the user ID to `USER_PALETTE_SIZE` indexes, which must match the
+palette rules in the CSS. Shared colors are marked only when `differentialColors` is off, so
+`style.css` shows the palette without an editor. The recorder ignores the host attribute changes,
+so they are never undo steps.
+
+`applyMarkerStyleAttributes()` sets the marker attributes when markers are created, when existing
+markers are described at construction and after `setContentReplaced()`. A mutation observer sets
+them on markers the page adds or edits, whether changes are shown or hidden. It only writes
+attributes whose value differs, so it doesn't feed back into itself.
+
+Text entries are parsed into sheets of the host's window. Sheet entries are adopted by reference
+and may be shared, so `destroy()` removes one adoption of the default sheet and of each of the
+instance's sheets, looked up from the instance's own built-in sheet on, rather than every
+occurrence.
 
 ## Shadow DOM
 
@@ -267,9 +305,12 @@ The host and all DOM operations use owner-document APIs. Mutation observation an
 operate within the instance host. Where `Selection.getComposedRanges()` is implemented, selection
 helpers can find a composed range in a closed or open shadow root.
 
-Stylesheets are adopted into the host's document or shadow root. Standalone markup outside an
-instance should import `inline-change-editor/style.css`; custom styles and overrides belong
-inside the shadow root as well.
+Stylesheets are adopted into the host's shadow root, or its document otherwise, so document CSS
+does not reach markers in a shadow root. Standalone markup outside an instance should import
+`inline-change-editor/style.css`; custom styles and overrides for a shadow root belong inside it
+or in its `stylesheets`. A constructed sheet must come from the host's window; the browser rejects
+others and construction fails. Chromium and Firefox adopt sheets one at a time, so the previous
+list is restored when one is rejected.
 
 ## Destroy and reattachment
 
@@ -279,8 +320,9 @@ Destroying an instance:
 2. Disconnects the mutation observer and clears history.
 3. Aborts all lifetime listeners.
 4. Restores the original `contenteditable` attribute.
-5. Restores original hidden/block-marker attributes.
-6. Removes the instance's adopted style element.
+5. Restores original hidden, block-marker and shared-color attributes.
+6. Removes the instance's adoptions of the default, built-in and configured stylesheets, keeping
+   those made by the page or other instances.
 
 Because markers remain, a new instance can describe and manage them again. A caller that
 replaced the whole document first should call `setContentReplaced()` or

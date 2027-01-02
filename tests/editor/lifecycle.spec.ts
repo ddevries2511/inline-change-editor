@@ -1,10 +1,10 @@
 import { test } from "@fixtures/editor";
-import { markerSelector, TRANSPARENT_BACKGROUND } from "@helpers/changes";
+import { INSERTION_BACKGROUND, markerSelector, TRANSPARENT_BACKGROUND } from "@helpers/changes";
 import { copyToClipboard } from "@helpers/clipboard";
 import { placeCaret } from "@helpers/selection";
 import { CUSTOM_ICE_CONFIG, MOCK_USER, PARAGRAPH_TEXT, SECOND_USER } from "@mocks";
 import { expect } from "@playwright/test";
-import { HIDE_CHANGES_ATTRIBUTE, INSERTION_BACKGROUND } from "@/changes/markerStyles";
+import { HIDE_CHANGES_ATTRIBUTE } from "@/changes/markerStyles";
 
 const INSERTION = markerSelector("ins", CUSTOM_ICE_CONFIG.markers);
 const DELETION = markerSelector("del", CUSTOM_ICE_CONFIG.markers);
@@ -388,18 +388,30 @@ test.describe("editor lifecycle and state", () => {
   });
 
   test.describe("host lifecycle", () => {
-    test("it restores the host and stops tracking when destroyed", async ({ customEditor }) => {
+    test("it restores the host and stops tracking when destroyed", async ({
+      page,
+      customEditor,
+    }) => {
       const { host, destroy, undo, setEnabled } = customEditor;
       const insertion = host.locator(INSERTION);
+      // Which of the document's adopted sheets hold the instance's rules for its custom markers.
+      const getAdoptedSheets = () =>
+        page.evaluate(() =>
+          document.adoptedStyleSheets.map((sheet) =>
+            [...sheet.cssRules].some((rule) => rule.cssText.includes("custom-insert")),
+          ),
+        );
       await placeCaret(host, "end");
       await host.pressSequentially("ab");
       await expect(insertion).toHaveCSS("white-space", "pre-wrap");
       await expect(insertion).toHaveCSS("background-color", INSERTION_BACKGROUND);
+      const adopted = await getAdoptedSheets();
+      expect(adopted).toContain(true);
 
       await destroy();
       await expect(host).not.toHaveAttribute("contenteditable");
-      await expect(insertion).toHaveCSS("white-space", "normal");
-      await expect(insertion).toHaveCSS("background-color", TRANSPARENT_BACKGROUND);
+      // Only the demo editor's sheets remain, and its default stylesheet still highlights the markers.
+      expect(await getAdoptedSheets()).toEqual(Array(adopted.length - 2).fill(false));
       expect(await undo()).toBe(false);
 
       // A destroyed instance stays inert, while the changes remain in the content.

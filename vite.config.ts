@@ -1,7 +1,10 @@
+import { readFile } from "node:fs/promises";
 import { dts } from "rolldown-plugin-dts";
 import { defineConfig, type Plugin, type UserConfig } from "vite";
 import pkg from "./package.json" with { type: "json" };
-import { createDefaultMarkerStyles } from "./src/changes/markerStyles.ts";
+
+/** The default marker stylesheet, which the library also inlines and adopts in every editor. */
+const MARKER_STYLES = new URL("./src/changes/markerStyles.css", import.meta.url);
 
 /** Settings shared by the demo and the library. */
 const shared = {
@@ -24,14 +27,14 @@ const demo = {
   },
 } satisfies UserConfig;
 
-/** Ships the default marker styles as `style.css` for rendering saved changes elsewhere. */
+/** Ships the default marker stylesheet as `style.css` for rendering saved changes elsewhere. */
 const markerStyles = {
   name: "marker-styles",
-  generateBundle() {
+  async generateBundle() {
     this.emitFile({
       type: "asset",
       fileName: "style.css",
-      source: createDefaultMarkerStyles(),
+      source: await readFile(MARKER_STYLES, "utf8"),
     });
   },
 } satisfies Plugin;

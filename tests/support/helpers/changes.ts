@@ -4,6 +4,15 @@ import type { ChangeType, MarkerConfig } from "~/types/InlineChangeEditor";
 
 export const TRANSPARENT_BACKGROUND = "rgba(0, 0, 0, 0)";
 
+/** Shared insertion background of the default stylesheet, also the palette color of `user1`. */
+export const INSERTION_BACKGROUND = "rgba(46, 160, 67, 0.2)";
+/** Shared deletion background of the default stylesheet, also the palette color of `user1`. */
+export const DELETION_BACKGROUND = "rgba(248, 81, 73, 0.2)";
+/** Filter the default stylesheet applies to media inside insertions. */
+export const INSERTION_FILTER = "sepia(1) saturate(1.5) hue-rotate(70deg)";
+/** Filter the default stylesheet applies to media inside deletions. */
+export const DELETION_FILTER = "sepia(1) saturate(1.5) hue-rotate(310deg)";
+
 /** Matches both the configured tag and class, including when the two markers share a tag. */
 export function markerSelector(
   type: ChangeType,

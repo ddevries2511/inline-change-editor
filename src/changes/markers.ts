@@ -1,4 +1,4 @@
-import { getDefaultUserStyleIndex, USER_STYLE_ATTRIBUTE } from "@/changes/markerStyles";
+import { applyMarkerStyleAttributes } from "@/changes/markerStyles";
 import { isAllowEditingOtherUsersChangesEnabled } from "@/configuration";
 import { getClosestWithin, hasContent } from "@/dom/elements";
 import type { MarkerContext } from "~/types/changes";
@@ -73,7 +73,7 @@ export function createMarker({ editor, config }: MarkerContext, changeType: Chan
   if (classes.length) {
     marker.classList.add(...classes);
   }
-  marker.setAttribute(USER_STYLE_ATTRIBUTE, String(getDefaultUserStyleIndex(config.user.id)));
+  applyMarkerStyleAttributes(marker, changeType, config.user.id);
   return marker;
 }
 

@@ -1,10 +1,9 @@
 import { test } from "@fixtures/editor";
-import { markerSelector, textWithout } from "@helpers/changes";
+import { DELETION_FILTER, INSERTION_FILTER, markerSelector, textWithout } from "@helpers/changes";
 import { copyToClipboard, sanitizePaste } from "@helpers/clipboard";
 import { placeCaret, selectNode } from "@helpers/selection";
 import { SECOND_USER } from "@mocks";
 import { expect } from "@playwright/test";
-import { DELETION_FILTER, INSERTION_FILTER } from "@/changes/markerStyles";
 
 const IMAGE_ALT = "Vite logo";
 
